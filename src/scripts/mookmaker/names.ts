@@ -1,3 +1,5 @@
+import {renderSceneTemplate} from "../scene-templates.js";
+import {ScenePanel, SceneWindow} from "../scene-window.js";
 import {MODULE_ID} from './constants.js';
 
 export interface NamePart {tableId:string}
@@ -18,7 +20,7 @@ export async function rollNamePart(part:NamePart):Promise<string> {
   if(!table)throw Error('A configured name RollTable is unavailable. Check the name settings.');
   const {results}=await table.roll({recursive:false});
   if(results.length!==1||results[0]!.type!==CONST.TABLE_RESULT_TYPES.TEXT)throw Error(`${table.name}: use one text result per roll for name parts.`);
-  const text=results[0]!.text?.trim()??'';
+  const text=(results[0] as TableResult & {description:string}).description?.trim()??'';
   return new DOMParser().parseFromString(text,'text/html').body.textContent?.trim()??'';
 }
 export async function generateName(recipe:NameRecipe):Promise<string> {
@@ -32,10 +34,10 @@ export async function generateName(recipe:NameRecipe):Promise<string> {
 export async function editNameRecipe(initial:NameRecipe,title='Three-part name'):Promise<NameRecipe|null> {
   const recipe=validateNameRecipe(initial);
   const tables=(game.tables?.contents as RollTable[]|undefined)?.filter(table=>/^(?:Mook|Names)/i.test(table.name??'')).map(table=>({id:table.id,name:table.name}))??[];
-  const content=await renderTemplate(`modules/${MODULE_ID}/templates/mook-name-config.hbs`,{parts:recipe.map((part,index)=>({...part,index,number:index+1,tables:tables.map(table=>({...table,selected:table.id===part.tableId})),missing:part.tableId&&!tables.some(table=>table.id===part.tableId)}))});
+  const content=await renderSceneTemplate(`modules/${MODULE_ID}/templates/mook-name-config.hbs`,{parts:recipe.map((part,index)=>({...part,index,number:index+1,tables:tables.map(table=>({...table,selected:table.id===part.tableId})),missing:part.tableId&&!tables.some(table=>table.id===part.tableId)}))});
   return new Promise(resolve=>{
     let result:NameRecipe|null=null;
-    const dialog=new Dialog({title,content,buttons:{},render:html=>{
+    const dialog=new ScenePanel({title,content,render:html=>{
       const root=html[0]!;
       root.querySelector('[data-save]')!.addEventListener('click',()=>{
         try {
@@ -53,10 +55,10 @@ export async function editNameRecipe(initial:NameRecipe,title='Three-part name')
 }
 export async function manualName(initial:NameRecipe,current:string):Promise<string|null> {
   const recipe=validateNameRecipe(initial),tables=(game.tables?.contents as RollTable[]|undefined)?.filter(table=>/^(?:Mook|Names)/i.test(table.name??'')).map(table=>({id:table.id,name:table.name}))??[];
-  const content=await renderTemplate(`modules/${MODULE_ID}/templates/mook-name-manual.hbs`,{current,parts:recipe.map((part,index)=>({...part,index,number:index+1,tables:tables.map(table=>({...table,selected:table.id===part.tableId}))}))});
+  const content=await renderSceneTemplate(`modules/${MODULE_ID}/templates/mook-name-manual.hbs`,{current,parts:recipe.map((part,index)=>({...part,index,number:index+1,tables:tables.map(table=>({...table,selected:table.id===part.tableId}))}))});
   return new Promise(resolve=>{
     let result:string|null=null;
-    const dialog=new Dialog({title:'Manually generate name',content,buttons:{},render:html=>{
+    const dialog=new ScenePanel({title:'Manually generate name',content,render:html=>{
       const root=html[0]!,name=root.querySelector<HTMLInputElement>('[name="generatedName"]')!;
       root.querySelector('[data-generate]')!.addEventListener('click',async()=>{
         root.querySelectorAll<HTMLButtonElement>('button').forEach(button=>button.disabled=true);
@@ -71,13 +73,13 @@ export async function manualName(initial:NameRecipe,current:string):Promise<stri
     },close:()=>resolve(result)},{width:580,classes:['dialog','pneuma-mook-maker-dialog']});dialog.render(true);
   });
 }
-class NameSettings extends FormApplication {
+class NameSettings extends SceneWindow {
   constructor(){super({});}
-  override render():this {
+  override async render():Promise<this> {
     void editNameRecipe(defaultNameRecipe(),'Default Mook Name RollTables').then(async recipe=>{if(recipe)await game.settings!.set(MODULE_ID,'mookNameRecipe',recipe);}).catch(error=>ui.notifications?.error(String(error)));
     return this;
   }
-  protected override async _updateObject():Promise<void> {}
+  protected override async saveForm():Promise<void> {}
 }
 export function registerNameSettings():void {
   game.settings!.register(MODULE_ID,'mookNameTablesReady',{scope:'world',config:false,type:Boolean,default:false});

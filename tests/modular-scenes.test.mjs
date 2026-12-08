@@ -1,3 +1,4 @@
+import './window-environment.mjs';
 import {recordModularEdit, canUndoModular, undoModularEdit} from '../dist/scripts/modular-undo.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -58,7 +59,7 @@ test('empty edge shrinks immediately while cancelling a populated edge changes n
 test('confirmed shrinking deletes warned tiles and shifts surviving tiles and native contents',async()=>{
   const {scene}=setup();let prompt;globalThis.Dialog={confirm:async options=>{prompt=options;return true;}};
   scene.tiles.push({_id:'keep',id:'keep',x:1000,y:1000,width:1000,height:1000,rotation:0,flags:{[ID]:{modularCell:{column:1,row:1}}}});
-  assert.equal(await shrinkModularScene(scene,'west'),true);assert.match(prompt.content,/delete 1 placed tile/);assert.equal(prompt.defaultYes,false);
+  assert.equal(await shrinkModularScene(scene,'west'),true);assert.match(prompt.content,/delete 1 placed tile/);assert.equal(prompt.yes.default,false);
   assert.equal(scene.tiles.length,1);assert.equal(scene.tiles[0].x,0);assert.equal(cellTile(scene,0,1).id,'keep');assert.equal(scene.tokens[0].x,-850);
 });
 test('changed scene during warning is rejected before deletion',async()=>{
@@ -200,4 +201,11 @@ test('undo preserves unrelated scene flags and rolls back a failed restore',asyn
  await assert.rejects(undoModularEdit(scene),/save failed/);assert.equal(tile.rotation,90);
  assert.equal(canUndoModular(scene),true);await undoModularEdit(scene);
  assert.equal(tile.rotation,0);assert.deepEqual(scene.flags.otherModule,{keep:true});
+});
+
+test('modular expansion detects a width pruned from the submitted update',async()=>{
+ const {scene}=setup(),update=scene.update.bind(scene);
+ scene.update=async(data,...options)=>{delete data.width;return update(data,...options);};
+ await assert.rejects(expandModularScene(scene,'east'),/did not save/);
+ assert.equal(scene.width,2000);
 });

@@ -1,3 +1,7 @@
+import {NativeFilePicker} from "../file-picker.js";
+import {confirmDialog} from "../scene-dialog.js";
+import {SceneWindow} from "../scene-window.js";
+import {addSceneButton, type SceneTools} from "../scene-controls.js";
 import {HazardEditorView} from "./editor-view.js";
 import {loadHazardEditorTemplates} from "./editor-templates.js";
 import {validateHazardReadiness, type HazardIssue} from "./readiness.js";
@@ -6,7 +10,7 @@ import {readEditorFields, readEffectFields} from "./editor-fields.js";
 import {hazardVisibilityOptions, registerHazardVisibility} from "./visibility.js";
 import {hazardsAvailable} from "./dependency.js";
 import {MODULE_ID} from "../settings.js";
-import {escapeHTML as esc} from "../netarch/model.js";
+import {escapeHTML as esc} from "../escape-html.js";
 import {type Trigger, blankAction, blankTrap, exportPresets, parsePresets, portableTrap, validateTrap, type TrapAction, type TrapConfig, type ActionKind} from "./model.js";
 import {type Hazard, sceneHazard, deleteHazard, hazardDeletionDocuments, findHazard, hazardForRegion, ensureRegionHazard, triggerRegion, hazardIssues, locateHazard, setHazardRegionVisibility, gm, hazardActorTemplates, createHazardAccessPoint, presets, savePreset, saveTrap, trapData, traps, updateTrap} from "./documents.js";
 import {ensureSceneToolsFolder, WORLD_FOLDERS} from "../world-folders.js";
@@ -14,7 +18,7 @@ import {enqueue, manualTrigger} from "./runtime.js";
 import {chooseHazardStatus} from "./status-picker.js";
 const openHazardEditors = new Set<() => void>();
 const errorText = (e: unknown) => e instanceof Error ? e.message : String(e);
-function mount(dialog: FormApplication, html: JQuery, handler: (action: string, id: string, form: HTMLFormElement) => Promise<void>): void {
+function mount(dialog: SceneWindow, html: JQuery, handler: (action: string, id: string, form: HTMLFormElement) => Promise<void>): void {
   const form = (html[0]!.matches("form") ? html[0] : html[0]!.querySelector("form")) as HTMLFormElement;
   let busy = false;
   form.addEventListener("click", event => {
@@ -50,7 +54,7 @@ export async function editTrap(initial?: Hazard, expandEditor = !!initial): Prom
   const skills = [...new Set(Object.values(systemConfig.skillList).map(key => game.i18n!.localize(key)))].sort((a, b) => a.localeCompare(b));
   new HazardEditor(scene, skills, initial, expandEditor).render(true);
 }
-class HazardEditor extends FormApplication {
+class HazardEditor extends SceneWindow {
   private get view(): HazardEditorView {return new HazardEditorView(this.scene, this.skillNames, this.draft, this.d, this.editorExpanded, this.presetFilesOpen);}
   private d: Hazard | undefined;
   private draft: TrapConfig;
@@ -62,30 +66,27 @@ class HazardEditor extends FormApplication {
   private initialArmed!: boolean;
   private initialHP!: number;
   private savedDraft!: string;
-  private activePopup?: FormApplication;
+  private activePopup?: SceneWindow;
   constructor(private readonly scene: Scene, private readonly skillNames: string[], initial?: Hazard, expandEditor = !!initial) {
-    super({});
+    super({position:{width:Math.min(expandEditor ? 1040 : 320, window.innerWidth - 40)}});
     this.d = initial ?? traps(scene)[0];
     this.draft = editableHazard(this.d ? trapData(this.d) ?? blankTrap() : blankTrap());
     this.editorExpanded = expandEditor;
     this.rememberSavedDraft();
-    this.options.width = Math.min(expandEditor ? 1040 : 320, window.innerWidth - 40);
     openHazardEditors.add(this.documentChanged);
   }
-  static override get defaultOptions(): FormApplication.Options {
-    return {...super.defaultOptions, title: "Scene Tools - Hazards", template: "modules/pneuma-scenetools/templates/hazard-editor.hbs", classes: [...super.defaultOptions.classes, "hazard-native-panel"], width: 1040, height: "auto", resizable: true, closeOnSubmit: false, submitOnChange: false};
-  }
+  static override DEFAULT_OPTIONS: typeof foundry.applications.api.ApplicationV2.DEFAULT_OPTIONS = {classes: ["hazard-native-panel"], window: {title: "Scene Tools - Hazards", resizable: true}, position: {width: 1040, height: "auto"}};
+  static override PARTS = {body: {template: "modules/pneuma-scenetools/templates/hazard-editor.hbs"}};
   override getData() {return this.content();}
-  protected override async _updateObject(): Promise<void> {
-    if (this.form instanceof HTMLFormElement)
-      this.capture(this.form);
+  protected override async saveForm(): Promise<void> {
+    if (this.editorForm instanceof HTMLFormElement)
+      this.capture(this.editorForm);
     gm();
     await this.persist();
     this.refresh();
   }
-  override activateListeners(html: JQuery): void {
-    super.activateListeners(html);
-    (html[0]!.closest(".window-app") ?? html[0]!).classList.add("hazard-native-panel");
+  protected override bindContent(html: JQuery): void {
+
     mount(this, html, this.handleAction);
     const form = (html[0]!.matches("form") ? html[0] : html[0]!.querySelector("form")) as HTMLFormElement;
     const mark = (field: string, message?: string, index?: number) => {
@@ -123,10 +124,10 @@ class HazardEditor extends FormApplication {
     });
     this.fitCompactPanel();
   }
-  override async close(options?: Application.CloseOptions): Promise<void> {
+  override async close(options?: {animate?: boolean}): Promise<this> {
     await this.activePopup?.close();
     openHazardEditors.delete(this.documentChanged);
-    await super.close(options);
+    return super.close(options);
   }
   private readonly actions: Record<string, (id: string, form: HTMLFormElement) => Promise<void>> = {
     toggleEditor: () => this.toggleEditor(),
@@ -176,7 +177,7 @@ class HazardEditor extends FormApplication {
     const index = action === "add" ? this.draft.actions.length : Number(id);
     const result = await this.editEffectPopup(action === "add" ? blankAction("damage") : this.draft.actions[index]!, index);
     if (result) {
-      const current = this.element?.[0]?.querySelector<HTMLFormElement>('form');
+      const current = this.element?.querySelector<HTMLFormElement>('form');
       if (!current)
         return;
       this.capture(current);
@@ -208,7 +209,7 @@ class HazardEditor extends FormApplication {
   private async editTriggerSelection(): Promise<void> {
     const result = await this.editTriggersPopup();
     if (result) {
-      const current = this.element?.[0]?.querySelector<HTMLFormElement>('form');
+      const current = this.element?.querySelector<HTMLFormElement>('form');
       if (!current)
         return;
       this.capture(current);
@@ -251,7 +252,7 @@ class HazardEditor extends FormApplication {
     const source = this.d, apId = this.draft.apId, linked = hazardDeletionDocuments(source, apId);
     const names = [...linked.aps, ...linked.regions, ...linked.bodies].map(doc => `<li>${esc(doc.name ?? "Unnamed document")}</li>`).join("");
     const shared = traps(this.scene).some(h => h.uuid !== source.uuid && linked.regions.some(r => triggerRegion(h)?.id === r.id));
-    if (!await Dialog.confirm({title: "Delete hazard", content: `<p>Delete <strong>${esc(trapData(source)!.name)}</strong> and its access point, trigger Region and owned hazard Actor?</p><ul>${names}</ul>${shared ? "<p>The trigger Region is also used by another hazard. That hazard will need a new Region.</p>" : ""}<p>Actor templates and target-only Regions are preserved. This cannot be undone.</p>`}))
+    if (!await confirmDialog({window: {title: "Delete hazard"}, content: `<p>Delete <strong>${esc(trapData(source)!.name)}</strong> and its access point, trigger Region and owned hazard Actor?</p><ul>${names}</ul>${shared ? "<p>The trigger Region is also used by another hazard. That hazard will need a new Region.</p>" : ""}<p>Actor templates and target-only Regions are preserved. This cannot be undone.</p>`, rejectClose: false, yes: {default: true}, no: {default: false}}))
       return;
     let failure: unknown;
     await enqueue(async () => {
@@ -305,7 +306,7 @@ class HazardEditor extends FormApplication {
     this.refresh();
   }
 
-  private async chooseTokenIcon(): Promise<void> {new FilePicker({type: "image", current: this.draft.tokenIcon, callback: path => {this.draft.tokenIcon = path; this.refresh();}}).browse();}
+  private async chooseTokenIcon(): Promise<void> {new NativeFilePicker({type: "image", current: this.draft.tokenIcon, callback: path => {this.draft.tokenIcon = path; this.refresh();}}).browse();}
 
   private async createAccessPoint(): Promise<void> {
     this.resetMissingReferences();
@@ -384,7 +385,7 @@ class HazardEditor extends FormApplication {
     const name = this.draft.name.trim();
     if (!name)
       throw Error("Name the preset before saving.");
-    if (presets().some(p => p.name === name) && !await Dialog.confirm({title: "Overwrite preset", content: `<p>Overwrite <strong>${esc(name)}</strong>?</p>`}))
+    if (presets().some(p => p.name === name) && !await confirmDialog({window: {title: "Overwrite preset"}, content: `<p>Overwrite <strong>${esc(name)}</strong>?</p>`, rejectClose: false, yes: {default: true}, no: {default: false}}))
       return;
     await savePreset(this.draft);
     this.selectedPreset = name;
@@ -396,7 +397,7 @@ class HazardEditor extends FormApplication {
   private async deleteSelectedPreset(): Promise<void> {
     if (!this.selectedPreset)
       throw Error("Choose a preset.");
-    if (await Dialog.confirm({title: "Delete preset", content: `<p>Delete ${esc(this.selectedPreset)}?</p>`})) {
+    if (await confirmDialog({window: {title: "Delete preset"}, content: `<p>Delete ${esc(this.selectedPreset)}?</p>`, rejectClose: false, yes: {default: true}, no: {default: false}})) {
       await game.settings!.set(MODULE_ID, "trapPresets", {presets: presets().filter(p => p.name !== this.selectedPreset)});
       this.selectedPreset = "";
       this.refresh();
@@ -486,7 +487,7 @@ class HazardEditor extends FormApplication {
   private fitCompactPanel = () => {
     if (this.editorExpanded)
       return;
-    const root = this.element?.[0], form = root?.querySelector<HTMLElement>('.hazard-editor-collapsed'), library = form?.querySelector<HTMLElement>('.hazard-library');
+    const root = this.element, form = root?.querySelector<HTMLElement>('.hazard-editor-collapsed'), library = form?.querySelector<HTMLElement>('.hazard-library');
     if (!root || !form || !library)
       return;
     let width = library.offsetWidth;
@@ -510,7 +511,7 @@ class HazardEditor extends FormApplication {
     else
       this.fitCompactPanel();
   };
-  private discard = async () => JSON.stringify(this.draft) === this.savedDraft || await Dialog.confirm({title: "Unsaved hazard changes", content: "<p>Replace the unsaved draft?</p>"});
+  private discard = async () => JSON.stringify(this.draft) === this.savedDraft || await confirmDialog({window: {title: "Unsaved hazard changes"}, content: "<p>Replace the unsaved draft?</p>", rejectClose: false, yes: {default: true}, no: {default: false}});
   private rememberSavedDraft(): void {
     this.initialArmed = this.draft.armed;
     this.initialHP = this.draft.hp;
@@ -537,7 +538,7 @@ class HazardEditor extends FormApplication {
     this.rememberSavedDraft();
   };
   private documentChanged = () => {
-    const form = this.element?.[0]?.querySelector<HTMLFormElement>('form');
+    const form = this.element?.querySelector<HTMLFormElement>('form');
     if (form)
       this.capture(form);
     const stored = this.d && trapData(this.d);
@@ -570,12 +571,9 @@ export function registerTrapUI(): void {
       for (const refresh of openHazardEditors)
         refresh();
     });
-  Hooks.on("getSceneControlButtons", (controls: SceneControl[]) => {
-    if (!game.user?.isGM)
-      return;
-    for (const name of ["regions", "token"]) {
-      const group = controls.find(c => c.name === name);
-      group?.tools.push({name: "pneuma-traps", title: "Scene Tools - Hazards", icon: "fas fa-triangle-exclamation", button: true, onClick: () => openTraps()});
+  Hooks.on("getSceneControlButtons", (controls: SceneTools) => {
+    for (const group of ["regions", "tokens"]) {
+      addSceneButton(controls, group, "pneuma-traps", "Scene Tools - Hazards", "fas fa-triangle-exclamation", () => openTraps());
     }
   });
   if (!hazardsAvailable())

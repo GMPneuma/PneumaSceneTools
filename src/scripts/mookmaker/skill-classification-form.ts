@@ -1,3 +1,4 @@
+import {SceneWindow} from "../scene-window.js";
 import { MODULE_ID } from "./constants.js";
 import {
   DEFAULT_SKILL_CLASSIFICATIONS,
@@ -8,19 +9,10 @@ import {
   type SkillClassifications,
 } from "./skill-settings.js";
 
-export class SkillClassificationForm extends FormApplication {
-  static override get defaultOptions(): FormApplication.Options {
-    return foundry.utils.mergeObject(super.defaultOptions, {
-      id: "pneuma-mook-maker-skill-classifications",
-      classes: ["pneuma-mook-maker", "pneuma-mook-maker-skill-config"],
-      title: "PNEUMA_MOOK_MAKER.Settings.SkillClassifications.Title",
-      template: `modules/${MODULE_ID}/templates/skill-classifications.hbs`,
-      width: 520,
-      height: 680,
-      closeOnSubmit: true,
-      submitOnChange: false,
-    });
-  }
+export class SkillClassificationForm extends SceneWindow {
+  static override DEFAULT_OPTIONS: typeof foundry.applications.api.ApplicationV2.DEFAULT_OPTIONS = {id: "pneuma-mook-maker-skill-classifications", classes: ["pneuma-mook-maker", "pneuma-mook-maker-skill-config"], window: {title: "PNEUMA_MOOK_MAKER.Settings.SkillClassifications.Title"}, position: {width: 520, height: 680}};
+  static override PARTS = {body: {template: `modules/${MODULE_ID}/templates/skill-classifications.hbs`}};
+  protected override closeAfterSave = true;
 
   override getData(): object {
     return {
@@ -33,8 +25,7 @@ export class SkillClassificationForm extends FormApplication {
     };
   }
 
-  override activateListeners(html: JQuery): void {
-    super.activateListeners(html);
+  protected override bindContent(html: JQuery): void {
     const filter = html.find<HTMLInputElement>('[data-action="filter-skills"]');
     filter.on("input", () => {
       const query = String(filter.val() ?? "").trim().toLocaleLowerCase();
@@ -59,7 +50,7 @@ export class SkillClassificationForm extends FormApplication {
     });
   }
 
-  protected override async _updateObject(
+  protected override async saveForm(
     _event: Event,
     formData: Record<string, unknown>,
   ): Promise<void> {

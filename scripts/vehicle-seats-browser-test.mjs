@@ -1,3 +1,4 @@
+import {prepareWindowPage} from './v13-window-fixture.mjs';
 import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
 import {resolve} from "node:path";
@@ -5,12 +6,13 @@ import {chromium} from "playwright";
 const browser=await chromium.launch({headless:true,channel:process.env.PNEUMA_BROWSER_CHANNEL});
 try {
  const page=await browser.newPage({viewport:{width:1280,height:900}}),errors=[];
+  await prepareWindowPage(page);
  page.on("pageerror",e=>errors.push(e.message));page.setDefaultTimeout(15000);
  await page.route("https://seats.test/**",async route=>{
   const path=new URL(route.request().url()).pathname.replace(/^\/modules\/pneuma-scenetools\//,"");
   if(path==="/")return route.fulfill({contentType:"text/html",body:"<html><body></body></html>"});
   if(["/car.svg","/category.svg","/manual.svg","/other.svg"].includes(path))return route.fulfill({contentType:"image/svg+xml",body:'<svg xmlns="http://www.w3.org/2000/svg" width="200" height="300"><rect x="45" y="10" width="110" height="280" fill="gray"/></svg>'});
-  return route.fulfill({contentType:path.endsWith(".js")?"text/javascript":"text/plain",body:await readFile(resolve("dist",path))});
+  return route.fulfill({contentType:path.endsWith(".js")?"text/javascript":"text/plain",body:await readFile(resolve("dist",path === "/soundboard.css" ? "styles/soundboard.css" : path.startsWith("/") ? path.slice(1) : path))});
  });
  await page.goto("https://seats.test/");
  await page.addScriptTag({content:await readFile("node_modules/handlebars/dist/handlebars.js","utf8")});
@@ -24,6 +26,7 @@ try {
   class Collection extends Map {filter(fn){return [...this.values()].filter(fn);}find(fn){return [...this.values()].find(fn);} [Symbol.iterator](){return this.values();}}
   window.Token=class {_applyRenderFlags(){}};window.libWrapper??={register(){}};
   window.Hooks={events:new Map(),on(n,f){const a=this.events.get(n)??[];a.push(f);this.events.set(n,a);},fire(n,...args){for(const f of this.events.get(n)??[])f(...args);}};
+   window.browses=0;window.FilePicker=class {constructor(options){window.manualOptions=options;}render(){}static async browse(){browses++;return {files:['/category.svg','/other.svg']};}};
   window.foundry={utils:{getProperty:(o,p)=>p.split(".").reduce((v,k)=>v?.[k],o),randomID:()=>crypto.randomUUID()}};
   const gm={id:"gm",isGM:true};window.game={user:gm,users:new Collection([["gm",gm]]),actors:new Collection(),scenes:new Collection()};game.users.activeGM=gm;
   // Mock GM transport grants for the UI fixture; request validation and serialization have unit coverage.
@@ -113,7 +116,7 @@ try {
    const wrap={length:nodes.length,prop(key,value){for(const node of nodes)node[key]=value;return wrap;},attr(key,value){for(const node of nodes)node.setAttribute(key,value);return wrap;},first(){return $([nodes[0]]);},find(selector){return $(nodes.flatMap(node=>[...node.querySelectorAll(selector)]));},append(child){for(const node of nodes)for(let i=0;i<child.length;i++)node.append(child[i]);return wrap;},on(names,fn){for(const node of nodes)for(const name of names.split(' '))node.addEventListener(name,fn);return wrap;}};nodes.forEach((node,i)=>wrap[i]=node);return wrap;
   };
   canvas.tokens={controlled:[{document:rider}]};
-  const hud=document.createElement('div');hud.id='token-hud';hud.innerHTML='<div class="col left"></div><div class="col middle"></div><div class="col right"></div>';document.body.append(hud);Hooks.fire('renderTokenHUD',{object:{document:vehicle}},$(hud));
+  const hud=document.createElement('div');hud.id='token-hud';hud.innerHTML='<div class="col left"></div><div class="col middle"></div><div class="col right"></div>';document.body.append(hud);Hooks.fire('renderTokenHUD',{object:{document:vehicle}},hud);
  });
  assert.deepEqual(await page.locator('#token-hud .control-icon').evaluateAll(nodes=>nodes.map(node=>node.getAttribute('aria-label'))),['Configure','Enable player control','Enter/Exit']);
  assert.equal(await page.locator('[aria-label="Enter/Exit"] svg').count(),1);
@@ -206,7 +209,7 @@ try {
 
  // Category selection immediately previews its seats; Save retains the exact image and local edits.
  await page.evaluate(async()=>{
-   window.browses=0;window.FilePicker=class {constructor(options){window.manualOptions=options;}render(){}static async browse(){browses++;return {files:['/category.svg','/other.svg']};}};
+   window.browses=0;
    game.settings.get=()=>[{name:'SUV artwork',kind:'vehicle',folder:'cars/suv',width:3,height:4,scale:1,seatLayout:{image:'/category.svg',imageWidth:200,imageHeight:300,seats:[{id:'a',name:'Driver',x:.3,y:.3},{id:'b',name:'Passenger',x:.7,y:.3}]}}];
    await (await import('/modules/pneuma-scenetools/scripts/vehicle-config.js')).openVehicleConfig(vehicle);
  });
@@ -216,7 +219,7 @@ try {
  await page.waitForFunction(()=>Boolean(window.lastConfirm) && !document.querySelector('[data-category="cars/suv"]').disabled);
  assert.equal(await page.locator('[name="artwork"]').inputValue(),'');
  assert.equal(await page.locator('.pneuma-vehicle-config .vehicle-seat-image img').getAttribute('src'),'/car.svg');
- assert.equal(await page.evaluate(()=>lastConfirm.defaultYes),false);
+ assert.equal(await page.evaluate(()=>lastConfirm.yes.default),false);
  await page.evaluate(()=>{window.confirmArtwork=true;});
  await page.locator('[data-category="cars/suv"]').click();
  await page.waitForFunction(()=>document.querySelector('.pneuma-vehicle-config .vehicle-seat-image img')?.getAttribute('src')==='/category.svg');
@@ -260,23 +263,24 @@ try {
  await page.locator('.pneuma-vehicle-config .vehicle-seat-image').click({position:{x:manualBounds.width*.7,y:manualBounds.height*.3}});
  await page.locator('.pneuma-vehicle-config button[type="submit"]').click();await page.waitForFunction(()=>!document.querySelector('.pneuma-vehicle-config'));
  assert.equal(await page.evaluate(()=>vehicle.texture.src),'/manual.svg');
- await page.evaluate(()=>{game.user.isGM=false;document.querySelector('.pneuma-vehicle-controls').remove();Hooks.fire('renderTokenHUD',{object:{document:vehicle}},$(document.querySelector('#token-hud')));});
+ await page.evaluate(()=>{game.user.isGM=false;document.querySelectorAll('.pneuma-vehicle-controls').forEach(node=>node.remove());Hooks.fire('renderTokenHUD',{object:{document:vehicle}},document.querySelector('#token-hud'));});
  assert.equal(await page.locator('[aria-label="Configure"]').count(),0);assert.equal(await page.locator('.pneuma-vehicle-controls [aria-label="Enter/Exit"]').count(),1);assert.equal(await page.locator('.col.middle .control-icon').count(),0);
 
  await page.evaluate(()=>{
   game.user.isGM=true;const root=document.querySelector('#token-hud');root.innerHTML='<div class="col left"></div><div class="col middle"></div><div class="col right"></div>';
-  window.testHud={object:{document:vehicle}};Hooks.fire('renderTokenHUD',testHud,$(root));
+  window.testHud={object:{document:vehicle}};Hooks.fire('renderTokenHUD',testHud,root);
  });
- assert.equal(await page.locator('[aria-label="Configure"]').count(),1);
+ assert.equal(await page.locator('#token-hud > .col.left [aria-label="Configure"]').count(),1);
+ assert.equal(await page.locator('#token-hud > .col.right [aria-label="Enter/Exit"]').count(),1);
  await page.evaluate(()=>{const column=document.createElement('div');column.className='col right pneuma-combat-column';document.querySelector('#token-hud .col.right').append(column);});
  await page.waitForSelector('.pneuma-vehicle-controls [aria-label="Configure"]');
  assert.equal(await page.locator('.pneuma-vehicle-controls [aria-label="Enter/Exit"]').count(),1);
- await page.evaluate(()=>Hooks.fire('renderTokenHUD',testHud,$(document.querySelector('#token-hud'))));assert.equal(await page.locator('[aria-label="Configure"]').count(),1);
+ await page.evaluate(()=>Hooks.fire('renderTokenHUD',testHud,document.querySelector('#token-hud')));assert.equal(await page.locator('[aria-label="Configure"]').count(),1);
  const positions=await page.evaluate(()=>{const rect=s=>{const r=document.querySelector(s).getBoundingClientRect();return {left:r.left,right:r.right};};return {native:rect('#token-hud > .col.left'),vehicle:rect('.pneuma-vehicle-controls'),combat:rect('.pneuma-combat-column')};});
  assert.ok(positions.vehicle.right<=positions.native.left,'Vehicle controls sit beyond the native left column');
  assert.ok(positions.combat.left>=positions.vehicle.right,'CTH does not overlap vehicle controls');
  assert.equal(await page.locator('.pneuma-combat-column .pneuma-vehicle-controls').count(),0);
- await page.evaluate(()=>{window.showHUD=doc=>{const root=document.querySelector('#token-hud');root.innerHTML='<div class="col left"></div><div class="col middle"></div><div class="col right"></div>';Hooks.fire('renderTokenHUD',{object:{document:doc}},$(root));};showHUD(rider);});
+ await page.evaluate(()=>{window.showHUD=doc=>{const root=document.querySelector('#token-hud');root.innerHTML='<div class="col left"></div><div class="col middle"></div><div class="col right"></div>';Hooks.fire('renderTokenHUD',{object:{document:doc}},root);};showHUD(rider);});
  assert.equal(await page.locator('.pneuma-vehicle-controls').count(),0,'Unseated character has no vehicle menu');
  await page.evaluate(()=>{rider.flags['pneuma-scenetools'].vehicleSeat={vehicleId:vehicle.id,seatId:'driver'};showHUD(rider);});
  assert.equal(await page.locator('[aria-label="Vehicle seats"]').count(),1,'Seated character can exit from their own HUD');
@@ -291,7 +295,7 @@ try {
  assert.equal(await page.locator('.pneuma-vehicle-controls .test-dv').count(),0);
  await page.evaluate(()=>{
   game.user.isGM=true;vehicle.object={visible:true};canvas.tokens.controlled=[{document:rider}];
-  window.showStandalone=()=>{const root=document.querySelector('#token-hud');root.innerHTML='<div class="col right pneuma-combat-column"></div>';Hooks.fire('renderTokenHUD',{object:{document:vehicle,controlled:false}},$(root));};showStandalone();
+  window.showStandalone=()=>{const root=document.querySelector('#token-hud');root.innerHTML='<div class="col right pneuma-combat-column"></div>';Hooks.fire('renderTokenHUD',{object:{document:vehicle,controlled:false}},root);};showStandalone();
  });
  assert.equal(await page.locator('#token-hud > .pneuma-vehicle-controls [aria-label="Enter/Exit"]').count(),1,'Unselected vehicle standalone HUD offers seats');
  assert.equal(await page.locator('#token-hud > .col.left').count(),0,'No synthetic native column');
@@ -328,7 +332,7 @@ try {
   game.user.isGM=true;game.i18n={localize:key=>key};
   const m=await import('/modules/pneuma-scenetools/scripts/mookmaker/tokens.js');m.registerTokenHudAction();
   rider.flags['pneuma-scenetools'].CreatedByMookMaker=true;
-  window.showMookHUD=()=>{const root=document.querySelector('#token-hud');root.innerHTML='<div class="col left"><div class="control-icon"><i></i></div></div><div class="col right"></div>';Hooks.fire('renderTokenHUD',{object:{document:rider,actor:rider.actor}},$(root));};showMookHUD();
+  window.showMookHUD=()=>{const root=document.querySelector('#token-hud');root.innerHTML='<div class="col left"><div class="control-icon"><i></i></div></div><div class="col right"></div>';Hooks.fire('renderTokenHUD',{object:{document:rider,actor:rider.actor}},root);};showMookHUD();
  });
  assert.equal(await page.locator('.col.left .pneuma-mook-maker-control').count(),1);
  assert.equal(await page.locator('.pneuma-mook-purge-hud').isDisabled(),true);

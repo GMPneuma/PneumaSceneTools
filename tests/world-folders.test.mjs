@@ -1,3 +1,4 @@
+import './window-environment.mjs';
 globalThis.Token = class {_applyRenderFlags(){}};
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -8,18 +9,18 @@ import {ensureSceneToolsFolder, findSceneToolsFolder, WORLD_FOLDERS} from "../di
 
 test("concurrent Actor features share one SceneTools root; Scene and Item roots remain separate",async()=> {
   environment();
-  const [templates,promoted,aps]=await Promise.all([ensureSceneToolsFolder("Actor",WORLD_FOLDERS.mookTemplates),ensureSceneToolsFolder("Actor",WORLD_FOLDERS.mookPromoted),ensureSceneToolsFolder("Actor",WORLD_FOLDERS.netarchAPs)]);
+  const [templates,promoted,root]=await Promise.all([ensureSceneToolsFolder("Actor",WORLD_FOLDERS.mookTemplates),ensureSceneToolsFolder("Actor",WORLD_FOLDERS.mookPromoted),ensureSceneToolsFolder("Actor")]);
   const roots=game.folders.filter(folder=>folder.name==="SceneTools");assert.equal(roots.length,1);
-  for(const child of [templates,promoted,aps]) assert.equal(child.folder.id,roots[0].id);
+  for(const child of [templates,promoted]) assert.equal(child.folder.id,roots[0].id);
   const imported=await ensureSceneToolsFolder("Scene",WORLD_FOLDERS.scenes),itemFolder=await ensureSceneToolsFolder("Item","Generated Items");
   assert.notEqual(imported.folder,templates.folder);assert.notEqual(itemFolder.folder,templates.folder);
   assert.equal(game.folders.filter(folder=>folder.name==="SceneTools").length,3);
-  assert.equal((await ensureSceneToolsFolder("Actor",WORLD_FOLDERS.netarchAPs)).id,aps.id);
+  assert.equal((await ensureSceneToolsFolder("Actor")).id,root.id);
 });
 
 test("players cannot provision in-world folders",async()=>{
   const {player}=environment();game.user=player;
-  await assert.rejects(ensureSceneToolsFolder("Actor",WORLD_FOLDERS.netarchAPs),/Only a GM/);assert.equal(game.folders.size,0);
+  await assert.rejects(ensureSceneToolsFolder("Actor"),/Only a GM/);assert.equal(game.folders.size,0);
 });
 
 test("renamed current roots and children are reused when restoring a missing folder",async()=>{
@@ -33,36 +34,41 @@ test("renamed current roots and children are reused when restoring a missing fol
   assert.equal(game.folders.size,3);
 });
 
-test("MookMaker and Scanner startup use one module namespace without duplicate settings or APIs",async()=> {
+test("Scene and MookMaker startup use one module namespace without duplicate settings or APIs",async()=> {
   const env=environment(),settings=new Set(),menus=new Set(),hooks=[];
+  Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{getItem:()=>null}});
+  CONFIG.PlaylistSound={documentClass:class {sync(){}}};
+  foundry.helpers={interaction:{KeyboardManager:{MODIFIER_KEYS:{ALT:'Alt',SHIFT:'Shift'}}}};
+  game.keybindings={register(){}};
   foundry.data.fields={ColorField:class {}};
   CONFIG.Token={objectClass:class {_onUpdate(){} control(){return true}}};
   globalThis.PrimarySpriteMesh=class {resize() {}};
   globalThis.Application=class {static get defaultOptions(){return {};}};
   globalThis.FormApplication=class extends Application {};
   globalThis.FilePicker=class extends Application {};
+  globalThis.window=new EventTarget();
   globalThis.document={addEventListener(){}};
   game.modules=new Map([["pneuma-scenetools",{}]]);
   game.settings.register=(scope,key,config)=>{assert.equal(scope,"pneuma-scenetools");assert.ok(!settings.has(key),`Duplicate setting ${key}`);settings.add(key);env.values.set(key,config.default);};
   game.settings.registerMenu=(scope,key)=>{assert.equal(scope,"pneuma-scenetools");assert.ok(!menus.has(key));menus.add(key);};
-  const callbacks=new Map();Hooks.once=(key,callback)=>callbacks.set(key,callback);
+  const callbacks=new Map();Hooks.once=(key,callback)=>{const list=callbacks.get(key)??[];list.push(callback);callbacks.set(key,list);};
   Hooks.on=(key,callback)=>hooks.push({key,callback});
-  await import("../dist/scripts/main.js");await import("../dist/scripts/mookmaker/entry.js");await import("../dist/scripts/netarch/entry.js");callbacks.get("init")();
+  await import("../dist/scripts/main.js");await import("../dist/scripts/mookmaker/entry.js");for (const callback of callbacks.get("init")) callback();
   const api=game.modules.get("pneuma-scenetools").api;
-  assert.equal(typeof api.openSceneCreator,"function");assert.equal(typeof api.netArchScanner.openScanner,"function");
-  assert.deepEqual(Object.keys(api).sort(),["netArchScanner","openModularSceneCreator","openPatrols","openSceneCreator","sceneEffects","traps"]);
+  assert.equal(typeof api.openSceneCreator,"function");assert.equal(api.netArchScanner,undefined);
+  assert.deepEqual(Object.keys(api).sort(),["openModularSceneCreator","openPatrols","openSceneCreator","sceneEffects","traps"]);
   assert.equal(typeof api.openPatrols,"function");
   assert.equal(typeof api.openModularSceneCreator,"function");assert.ok(settings.has("modularCollections"));
   assert.equal(typeof api.sceneEffects.apply,"function");
   assert.equal(typeof api.traps.open,"function");assert.ok(settings.has("trapPresets"));
   assert.equal(settings.has("hideRevealAll"),false);assert.equal(settings.has("showLabels"),false);assert.equal(env.values.get("showRevealAll"),true);
-  assert.ok(settings.has("skillClassifications"));assert.ok(settings.has("apTypes"));assert.ok(settings.has("defaultGrid"));
+  assert.ok(settings.has("skillClassifications"));assert.ok(!settings.has("apTypes"));assert.ok(settings.has("defaultGrid"));
   assert.ok(settings.has("pinTemplate"));assert.ok(hooks.some(hook=>hook.key==="hoverNote"));
-  assert.ok(menus.has("manageTypes"));assert.ok(hooks.some(hook=>hook.key==="renderSceneDirectory"));
-  assert.equal(hooks.filter(hook=>hook.key==="preCreateToken").length,3);
+  assert.ok(!menus.has("manageTypes"));assert.ok(hooks.some(hook=>hook.key==="renderSceneDirectory"));
+  assert.equal(hooks.filter(hook=>hook.key==="preCreateToken").length,2);
 });
 
-test("MookMaker default template and AP templates provision together into their dedicated folders",async()=> {
+test("MookMaker provisions its own default template",async()=> {
   environment();
   game.users.activeGM=game.user;
   globalThis.FormApplication=class {};
@@ -83,13 +89,13 @@ test("MookMaker default template and AP templates provision together into their 
   };
   try {
     const {ensureMookMakerFolders,isTemplateActor}=await import("../dist/scripts/mookmaker/folders.js");
-    const {ensureTemplates}=await import("../dist/scripts/netarch/templates.js");
-    await Promise.all([ensureMookMakerFolders(),ensureTemplates()]);
+
+    await ensureMookMakerFolders();
     assert.equal(game.folders.filter(folder=>folder.name==="SceneTools"&&folder.type==="Actor").length,1);
-    for(const name of [WORLD_FOLDERS.mookTemplates,WORLD_FOLDERS.mookPromoted,WORLD_FOLDERS.netarchAPs]) assert.ok(game.folders.find(folder=>folder.name===name));
-    assert.equal(game.actors.size,7);assert.equal(isTemplateActor(game.actors.get("default-mook")),true);
+    for(const name of [WORLD_FOLDERS.mookTemplates,WORLD_FOLDERS.mookPromoted]) assert.ok(game.folders.find(folder=>folder.name===name));
+    assert.equal(game.actors.size,1);assert.equal(isTemplateActor(game.actors.get("default-mook")),true);
     assert.equal(game.actors.get("default-mook").img,"modules/pneuma-scenetools/assets/actor/default-mook.png");
-    await ensureMookMakerFolders();await ensureTemplates();assert.equal(game.actors.size,7);assert.equal(game.folders.size,4);
+    await ensureMookMakerFolders();assert.equal(game.actors.size,1);assert.equal(game.folders.size,3);
   } finally {globalThis.fetch=originalFetch;}
 });
 

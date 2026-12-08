@@ -1,9 +1,11 @@
+import {prepareWindowPage} from './v13-window-fixture.mjs';
 import {readFile} from "node:fs/promises";
 import {resolve} from "node:path";
 import Handlebars from "handlebars";
 // This fixture tests UI contracts. It does not substitute for a live Foundry persistence check.
 export async function fixture(browser, {files, imports = {}, selected, video, folderTree, stayOnFolder = false} = {}) {
   const page = await browser.newPage();
+  await prepareWindowPage(page);
   const renderTemplate = Handlebars.compile(await readFile("dist/templates/scene-creator.hbs","utf8"));
   await page.exposeFunction("renderSceneTemplate",data=>renderTemplate(data));
   const errors = []; page.on("pageerror", error=>errors.push(error.message));
@@ -37,11 +39,11 @@ export async function fixture(browser, {files, imports = {}, selected, video, fo
       activateListeners(){}
       async close(){this.element[0]?.remove();}
     }
-    class Dialog {constructor(options){this.options=options} render(){return this} async close(){this.options.close?.()}}
+    window.Dialog=class Dialog {constructor(options){this.options=options} render(){return this} async close(){this.options.close?.()}}
     const values=new Map([['defaultGrid',100],['defaultDarkness',0],['defaultGlobalLight',true]]);
-    const game={version:"12.343",user:{isGM:true},system:{grid:{distance:2,units:'m'}},folders:[],scenes:new Map(),settings:{get:(_id,key)=>values.get(key)}};
+    const game={version:"13.351",user:{isGM:true},system:{grid:{distance:2,units:'m'}},folders:[],scenes:new Map(),settings:{get:(_id,key)=>values.get(key)}};
     const flattenObject=(object,prefix='',result={})=>{for(const [key,value] of Object.entries(object)){const path=prefix?prefix+'.'+key:key;if(value&&typeof value==='object'&&!Array.isArray(value))flattenObject(value,path,result);else result[path]=value;}return result;};
-    const foundry={utils:{getProperty:(object,path)=>path.split('.').reduce((value,key)=>value?.[key],object),flattenObject}};
+    window.foundry={utils:{getProperty:(object,path)=>path.split('.').reduce((value,key)=>value?.[key],object),flattenObject}};
     const notices=[];const ui={notifications:{info:message=>notices.push(message),warn:message=>notices.push(message),error:message=>notices.push(message)}};
     class Folder {static async create(data){const folder={...data,id:'folder-'+game.folders.length,folder:game.folders.find(f=>f.id===data.folder)??null};game.folders.push(folder);return folder}}
     class Scene {
@@ -97,7 +99,7 @@ export async function fixture(browser, {files, imports = {}, selected, video, fo
       constructor(options){this.options=options;this._element=null}
       get target(){return this.sources[this.activeSource].target}
       render(){
-        if(this.options.popOut===false){void this.browse(this.target).catch(()=>{});return this;}
+        if(this.options.window?.frame===false){void this.browse(this.target).catch(()=>{});return this;}
         globalThis.pickerWindows=(globalThis.pickerWindows??0)+1;this.options.callback(selected);return this;
       }
       async browse(path=this.target,options){
@@ -110,9 +112,10 @@ export async function fixture(browser, {files, imports = {}, selected, video, fo
         for(const dir of result.dirs){const li=document.createElement('li');li.className='directory';li.dataset.path=dir;li.textContent=dir;form.querySelector('ul').append(li);}
         for(const file of result.files){const li=document.createElement('li');li.className='file';li.dataset.path=file;li.textContent=file;form.querySelector('ul').append(li);}
         const html=[form];html.toArray=()=>[form];
-        if(this._element)this._replaceHTML(this._element,html);else this._injectHTML(html);
-        this.activateListeners(html);return result;
+        this.element=form;form.id=this.options.id;this._insertElement(form);this.rendered=true;
+        this.activateListeners(html);await this._onRender({},{});return this;
       }
+      _onRender(){}
       activateListeners(html){
         globalThis.nativePickerListeners=(globalThis.nativePickerListeners??0)+1;
         const form=html[0];
@@ -120,7 +123,7 @@ export async function fixture(browser, {files, imports = {}, selected, video, fo
         form.querySelectorAll('li.directory').forEach(row=>row.addEventListener('click',()=>{void this.browse(row.dataset.path).catch(()=>{});}));
         form.querySelector('[data-action=back]').addEventListener('click',()=>{void this.browse(this.target.slice(0,Math.max(0,this.target.lastIndexOf('/')))).catch(()=>{});});
         form.querySelector('[name=target]').addEventListener('change',event=>{void this.browse(event.target.value).catch(()=>{});});
-        form.addEventListener('submit',event=>this._onSubmit(event));
+        form.addEventListener('submit',event=>{event.preventDefault();this.options.form.handler(event);});
       }
       async close(){this._element?.[0]?.remove();}
       static async browse(source,path,options){

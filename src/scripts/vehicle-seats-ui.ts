@@ -1,5 +1,7 @@
+import {renderSceneTemplate} from "./scene-templates.js";
+import {ScenePanel} from "./scene-window.js";
 import {mountSeatEditor} from "./vehicle-seat-editor.js";
-import {styleVehicleHud} from "./vehicle-hud-style.js";
+import {hudButton, hudControls, styleVehicleHud} from "./vehicle-hud-style.js";
 import {MODULE_ID} from "./settings.js";
 import {isVehicleToken} from "./vehicle-rotation.js";
 import {assignment, isPassenger, riders, seatCapacity, seatLayout, type SeatLayout} from "./vehicle-seats-model.js";
@@ -18,7 +20,7 @@ export async function openVehicleSeats(vehicle: TokenDocument, preferred?: Token
   preferred = game.user?.isGM ? passengers.find(token => token.id === preferred?.id) ?? (passengers.length === 1 ? passengers[0] : undefined) : selectedPassenger();
   const occupied = riders(vehicle);
   const layout = seatLayout(vehicle);
-  const content = await renderTemplate(`modules/${MODULE_ID}/templates/vehicle-seats.hbs`, {
+  const content = await renderSceneTemplate(`modules/${MODULE_ID}/templates/vehicle-seats.hbs`, {
     hud: Boolean(anchor),
     choosePassenger: Boolean(game.user?.isGM), selectedPassengerName: preferred?.name,
     occupied: occupied.length, capacity: seatCapacity(vehicle) ?? layout?.seats.length ?? 0, missingSeats: Math.max(0, (seatCapacity(vehicle) ?? 0) - (layout?.seats.length ?? 0)),
@@ -26,7 +28,7 @@ export async function openVehicleSeats(vehicle: TokenDocument, preferred?: Token
     seats: (layout?.seats ?? []).map((seat, index) => {const rider = occupied.find(token => assignment(token)?.seatId === seat.id);return {...seat, canBoard: index < (seatCapacity(vehicle) ?? layout!.seats.length), occupant: rider?.name, riderId: rider?.id, canExit: rider?.isOwner};}),
   });
   if (anchor && (!anchor.isConnected || request !== menuRequest)) return;
-  let dialog: Dialog | undefined;
+  let dialog: ScenePanel | undefined;
   const close = () => {if (anchor) closeSeatMenu?.();else void dialog?.close();};
   const render = (html: JQuery) => {
     const root = (html as JQuery)[0]!, message = root.querySelector<HTMLElement>('[role="alert"]')!;
@@ -71,7 +73,7 @@ export async function openVehicleSeats(vehicle: TokenDocument, preferred?: Token
     render($(panel));
     if (panel.getBoundingClientRect().right > window.innerWidth - 8) {panel.style.left = 'auto';panel.style.right = 'calc(100% + 140px)';}
   } else {
-    dialog = new Dialog({title:'Vehicle Seats',content,buttons:{},render:html => render(html as JQuery)}, {width:440});dialog.render(true);
+    dialog = new ScenePanel({title:'Vehicle Seats',content,render:html => render(html as JQuery)}, {width:440});dialog.render(true);
   }
 }
 
@@ -89,10 +91,10 @@ export async function openSeatEditor(vehicle: TokenDocument): Promise<void> {
 }
 
 export async function editSeatLayout(layout: SeatLayout, capacity: number, save: (layout: SeatLayout, template: boolean, allImages: boolean) => Promise<void>, templateOptions = false): Promise<void> {
-  const content = await renderTemplate(`modules/${MODULE_ID}/templates/vehicle-seat-editor.hbs`, {
+  const content = await renderSceneTemplate(`modules/${MODULE_ID}/templates/vehicle-seat-editor.hbs`, {
     templateOptions, image: layout.image, video: /\.(?:webm|mp4|m4v)(?:[?#].*)?$/i.test(layout.image), capacity: capacity > 0 ? capacity : "Not set",
   });
-  const dialog = new Dialog({title: "Define Vehicle Seats", content, buttons: {}, render: html => {
+  const dialog = new ScenePanel({title: "Define Vehicle Seats", content,  render: html => {
     const root = (html as JQuery)[0]!, picture = root.querySelector<HTMLElement>(".vehicle-seat-image")!;
     const message = root.querySelector<HTMLElement>('[role="alert"]')!;
     picture.style.width = `${Math.min(460, 420 * layout.imageWidth / layout.imageHeight)}px`;
@@ -112,61 +114,54 @@ export async function editSeatLayout(layout: SeatLayout, capacity: number, save:
 }
 
 export function registerSeatHud(): void {
-  const mount = (hud: TokenHUD, html: JQuery): void => {
+  const mount = (hud: TokenHUD, root: HTMLElement): void => {
     const token = hud.object?.document;
     if (!token || (!isVehicleToken(token) && !isPassenger(token))) return;
-    if (html.find(".pneuma-vehicle-seats-control").length) return;
+    if (root.querySelector(".pneuma-vehicle-seats-control")) return;
     ++menuRequest;closeSeatMenu?.();
     const vehicle = isVehicleToken(token);
     const selected = canvas.tokens?.controlled.find(value => isPassenger(value.document) && value.document.isOwner)?.document;
     const showSeats = vehicle || Boolean(assignment(token));
     if (!showSeats && !(vehicle && game.user?.isGM)) return;
-    const nativeLeft = html[0]?.querySelector<HTMLElement>(":scope > .col.left");
-    // Standalone Combat Tools HUDs omit the native columns. Mount beside the HUD itself.
     const title = isVehicleToken(token) ? "Enter/Exit" : "Vehicle seats";
-    const button = $(`<div class="control-icon pneuma-vehicle-seats-control" role="button" tabindex="0" data-tooltip="${title}" aria-label="${title}"><svg viewBox="0 0 32 32" aria-hidden="true"><g fill="currentColor"><rect x="5" y="2" width="7" height="6" rx="2" transform="rotate(-12 8.5 5)"/><path d="M6 10c-.3-1.2.5-2 1.7-2h2.6c1 0 1.7.6 2 1.6l3 10.4h9.2c2.5 0 4.5 1.8 4.5 4v1H14c-2.6 0-4.4-1.5-5-4L6 10z"/><path d="M13 26h4v2h9v2H10v-2h3z"/></g></svg></div>`);
-    button.on("click keydown", event => {
-      if (event.type === "keydown" && event.key !== "Enter" && event.key !== " ") return;
+    const button = hudButton(title, '<svg viewBox="0 0 32 32" aria-hidden="true"><g fill="currentColor"><rect x="5" y="2" width="7" height="6" rx="2" transform="rotate(-12 8.5 5)"/><path d="M6 10c-.3-1.2.5-2 1.7-2h2.6c1 0 1.7.6 2 1.6l3 10.4h9.2c2.5 0 4.5 1.8 4.5 4v1H14c-2.6 0-4.4-1.5-5-4L6 10z"/><path d="M13 26h4v2h9v2H10v-2h3z"/></g></svg>');
+    button.classList.add("pneuma-vehicle-seats-control");
+    button.addEventListener("click", event => {
       event.preventDefault();event.stopPropagation();
       const currentVehicle = vehicle ? token : token.parent?.tokens.get(assignment(token)?.vehicleId ?? "");
-      if (html[0]!.querySelector('.pneuma-vehicle-seat-menu')) {++menuRequest;closeSeatMenu?.();return;}
-      const task = currentVehicle ? openVehicleSeats(currentVehicle, vehicle ? selected : token, html[0]!) : requestSeatAction(token, {action: "exit"});
+      if (root.querySelector('.pneuma-vehicle-seat-menu')) {++menuRequest;closeSeatMenu?.();return;}
+      const task = currentVehicle ? openVehicleSeats(currentVehicle, vehicle ? selected : token, root) : requestSeatAction(token, {action: "exit"});
       void task.catch(error => ui.notifications?.error(String(error)));
     });
-    const existingControls=html.find('.pneuma-vehicle-controls');
-    const controls = existingControls.length?existingControls:$('<div class="pneuma-vehicle-controls" role="group" aria-label="Scene Tools controls"></div>');
     if (isVehicleToken(token) && game.user?.isGM) {
-      const configure = $('<div class="control-icon" role="button" tabindex="0" data-tooltip="Configure" aria-label="Configure"><span class="pneuma-car-gear"><i class="fas fa-car"></i><i class="fas fa-gear"></i></span></div>');
-      configure.on("click keydown", event => {
-        if (event.type === "keydown" && event.key !== "Enter" && event.key !== " ") return;
+      const configure = hudButton("Configure", '<span class="pneuma-car-gear"><i class="fas fa-car"></i><i class="fas fa-gear"></i></span>');
+      configure.addEventListener("click", event => {
         event.preventDefault();event.stopPropagation();
         void import("./vehicle-config.js").then(module => module.openVehicleConfig(token)).catch(error => ui.notifications?.error(String(error)));
       });
+      const controls = hudControls(root);
       controls.append(configure);
-      const access = $('<div class="control-icon" role="button" tabindex="0"><i class="fas fa-users" aria-hidden="true"></i></div>');
-      const element = access[0]!;
+      const access = hudButton("Enable player control", '<i class="fas fa-users" aria-hidden="true"></i>');
       const refresh = () => {
         const enabled = playersControlVehicle(token);
         const label = enabled ? "Disable player control" : "Enable player control";
-        element.classList.toggle("active", enabled);
-        element.setAttribute("aria-pressed", String(enabled));
-        element.setAttribute("aria-label", label);element.setAttribute("data-tooltip", label);
+        access.classList.toggle("active", enabled);
+        access.setAttribute("aria-pressed", String(enabled));
+        access.setAttribute("aria-label", label);access.setAttribute("data-tooltip", label);
       };
       let busy = false;
-      access.on("click keydown", event => {
-        if (event.type === "keydown" && event.key !== "Enter" && event.key !== " ") return;
+      access.addEventListener("click", event => {
         event.preventDefault();event.stopPropagation();
         if (busy) return;
-        busy = true;element.setAttribute("aria-disabled", "true");
+        busy = true;access.setAttribute("aria-disabled", "true");
         void setPlayerVehicleControl(token, !playersControlVehicle(token))
           .catch(error => ui.notifications?.error(String(error)))
-          .finally(() => {busy = false;element.removeAttribute("aria-disabled");refresh();});
+          .finally(() => {busy = false;access.removeAttribute("aria-disabled");refresh();});
       });
       refresh();controls.append(access);
     }
-    if (showSeats) controls.append(button);
-    (nativeLeft ?? html[0]!).append(controls[0]!);
-    requestAnimationFrame(()=>styleVehicleHud(html[0]!));
+    if (showSeats) hudControls(root, "right").append(button);
+    requestAnimationFrame(()=>styleVehicleHud(root));
     return;
   };
   Hooks.on("renderTokenHUD", mount);

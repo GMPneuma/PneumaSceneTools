@@ -1,3 +1,12 @@
+import {registerSoundboard} from './soundboard.js';
+import {registerScenePreviews} from './scene-preview.js';
+import {registerPlaylistProgress} from './playlist-progress.js';
+Hooks.once('init', () => {
+  if (Number(game.release?.generation) !== 13) return;
+  registerPlaylistProgress();
+  registerScenePreviews();
+  registerSoundboard();
+});
 import {registerFeature} from "./lifecycle.js";
 import {registerPatrolRuntime} from "./patrol-runtime.js";
 import {openPatrols, registerPatrolUI} from "./patrol-ui.js";

@@ -1,3 +1,4 @@
+import {ScenePanel} from "./scene-window.js";
 import {MODULE_ID} from "./settings.js";
 import {CITY_ICONS} from "./city-icons.js";
 const escape=(value:string)=>value.replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]!));
@@ -21,7 +22,7 @@ export function bindIconPicker(root:HTMLElement,selected:()=>string):()=>void {
   const picker=root.querySelector<HTMLElement>('.pin-icon-picker');
   if(!picker)return ()=>{};
   const image=picker.querySelector<HTMLImageElement>('img')!,button=picker.querySelector<HTMLButtonElement>('[data-action="choose-city-icon"]')!,choices=picker.querySelector<HTMLElement>('.pin-icon-choices')!;
-  let dialog:Dialog|undefined;
+  let dialog: ScenePanel|undefined;
   const glyph=picker.querySelector<HTMLElement>('.pin-current-glyph')!;
   const refresh=()=>{const src=selected()||'icons/svg/book.svg';image.src=src;
     const symbol=src.startsWith(`modules/${MODULE_ID}/assets/city-icons/`)||src.startsWith('icons/svg/');
@@ -32,12 +33,12 @@ export function bindIconPicker(root:HTMLElement,selected:()=>string):()=>void {
   const restore=()=>{choices.hidden=true;picker.append(choices);};
   const choose=()=>{restore();refresh();void dialog?.close();button.focus();};
   button.addEventListener('click',()=>{
-    if(dialog?.rendered){dialog.bringToTop();return;}
+    if(dialog?.rendered){dialog.bringToFront();return;}
     const categories=Array.from(choices.querySelectorAll<HTMLDetailsElement>('.pin-icon-category'));
     const openStates=categories.map(category=>category.open);
     let searching=false;
     const clearSearch=()=>{for(const [index,category] of categories.entries()){category.hidden=false;category.open=openStates[index]!;for(const icon of category.querySelectorAll<HTMLElement>('.pin-icon'))icon.hidden=false;}};
-    dialog=new Dialog({title:"Choose POI icon",content:'<section class="pneuma-map-pins pin-icon-popup"><input type="search" class="pin-icon-search" aria-label="Search POI icons" placeholder="Search icons…"><p class="pin-icon-empty" role="status" hidden>No icons match your search.</p></section>',buttons:{},render:html=>{
+    dialog=new ScenePanel({title:"Choose POI icon",content:'<section class="pneuma-map-pins pin-icon-popup"><input type="search" class="pin-icon-search" aria-label="Search POI icons" placeholder="Search icons…"><p class="pin-icon-empty" role="status" hidden>No icons match your search.</p></section>',render:html=>{
       const panel=html[0]!.querySelector<HTMLElement>('.pin-icon-popup')!;
       panel.append(choices);choices.hidden=false;
       const search=panel.querySelector<HTMLInputElement>('.pin-icon-search')!,empty=panel.querySelector<HTMLElement>('.pin-icon-empty')!;

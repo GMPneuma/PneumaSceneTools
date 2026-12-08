@@ -1,5 +1,4 @@
-import {MODULE_ID} from "../settings.js";
-import {accessPointTypes, typeImage} from "../netarch/types.js";
+import {accessPointTypes, typeImage} from "./nettools.js";
 import {traps, trapData, triggerRegion, type Hazard} from "./records.js";
 import {validateHazardReadiness, type HazardIssue} from "./readiness.js";
 import {actionFormula, hasTrigger, type Trigger, type TrapConfig, type TrapAction, type ActionKind} from "./model.js";
@@ -97,10 +96,13 @@ export class HazardEditorView {
   targets() {return {...select("targetMode", "", this.draft.targetMode, [["region", "All Actors in Region"], ["triggering", "Only triggering Actor"]]), ariaLabel: "Targets"};}
 
   accessPoint() {
-    const ap = this.scene.tokens.get(this.draft.apId), template = game.actors?.find(a => foundry.utils.getProperty(a, `flags.${MODULE_ID}.templateType`) === this.draft.apType);
-    return {field: select("apType", "NetArch Access Point", this.draft.apType, [["", "Not an access point"], ...accessPointTypes().map(t => [t.id, t.label] as Option)]),
+    const types = accessPointTypes();
+    const savedType = this.draft.apType;
+    const unavailable: Option[] = savedType && !types.some(type => type.id === savedType) ? [[savedType, savedType + " (unavailable)"]] : [];
+    const ap = this.scene.tokens.get(this.draft.apId), template = game.actors?.find(a => foundry.utils.getProperty(a, "flags.pneuma-nettools.templateType") === this.draft.apType);
+    return {field: select("apType", "NetArch Access Point", this.draft.apType, [["", "Not an access point"], ...unavailable, ...types.map(t => [t.id, t.label] as Option)]),
       artwork: this.draft.apType || ap ? ap?.texture.src || template?.prototypeToken.texture.src || typeImage(this.draft.apType) : undefined,
-      alt: ap ? "Current AP token icon" : "Selected AP template icon", title: ap?.name || "Selected AP template", disabled: !!ap || !this.draft.apType};
+      alt: ap ? "Current AP token icon" : "Selected AP template icon", title: ap?.name || "Selected AP template", disabled: !!ap || !types.some(type => type.id === savedType)};
   }
 
   private controls(source: Hazard, saved: TrapConfig, issues: HazardIssue[]) {

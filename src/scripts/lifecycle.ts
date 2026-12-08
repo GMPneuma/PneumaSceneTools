@@ -7,7 +7,7 @@ interface Feature {
 const features: Feature[] = [];
 const initialized: Feature[] = [];
 export function registerFeature(feature: Feature) { features.push(feature); }
-const supported = () => game.system?.id === "cyberpunk-red-core" && Number(game.release?.generation) === 12;
+const supported = () => game.system?.id === "cyberpunk-red-core" && Number(game.release?.generation) === 13;
 function report(name: string, error: unknown) {
   console.error(`${MODULE_ID} | ${name}`,error);
   ui.notifications?.error(`SceneTools: ${name} failed. See the console.`);

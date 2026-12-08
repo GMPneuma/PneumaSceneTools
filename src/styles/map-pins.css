@@ -7,7 +7,9 @@
 .pneuma-map-pins .pin-icon:has(input:checked),.pneuma-map-pins .pin-icon[aria-pressed="true"] {border-color:currentColor;box-shadow:inset 0 0 0 1px currentColor;}
 .pneuma-pin-editor {overflow-y:auto;min-height:0;}
 .pneuma-poi-form {display:flex;flex-direction:column;min-height:0;overflow:hidden;}
-.pneuma-poi-form > .pneuma-pin-editor {flex:0 1 auto;}
+.pneuma-poi-form [data-application-part="body"] {display:flex;flex-direction:column;min-height:0;overflow:hidden;}
+.pneuma-poi-form .pneuma-pin-editor {flex:0 1 auto;}
+.pneuma-poi-form .pneuma-scene-save-footer {flex-shrink:0;padding:5px;}
 .pneuma-poi-form > footer,.pneuma-poi-form > button[type="submit"] {flex:0 0 auto;}
 .pneuma-pin-hover-config > h4,.pneuma-pin-template > h4 {margin:12px 0 6px;font-size:inherit;}
 .pneuma-pin-editor fieldset {margin:0 0 10px;}

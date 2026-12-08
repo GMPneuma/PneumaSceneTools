@@ -1,3 +1,5 @@
+import {viewPreference} from "./view-preference.js";
+import {ScenePanel} from "./scene-window.js";
 import {MODULE_ID} from "./settings.js";
 import {patrolAvailable,patrolConfig,patrolStatus,savePatrol,scenePatrolStopped,setScenePatrolStopped} from "./patrol-runtime.js";
 
@@ -8,28 +10,28 @@ function patrolIcon(status:string):string {
   return "fa-hourglass-half";
 }
 
-let active:Dialog|undefined;
-const positions=new Map<string,{left:number;top:number}>();
+let active: ScenePanel|undefined;
+declare global { interface SettingConfig {
+  "pneuma-scenetools.patrolPosition": {left?:number; top?:number};
+  "pneuma-scenetools.patrolNarrow": boolean;
+} }
 export function openPatrolController(edit:(token?:TokenDocument)=>Promise<void>):void {
   if(!game.user?.isGM||!canvas.scene)return;
-  if(active){active.bringToTop();return;}
-  const positionKey=`${MODULE_ID}:patrol-position:${game.world?.id??"world"}:${game.user.id}`;
-  const layoutKey=positionKey+":layout";
-  let narrow=false;
-  try {narrow=localStorage.getItem(layoutKey)==="narrow";} catch { /* Use the default wide view. */ }
+  if(active){active.bringToFront();return;}
+  let narrow=game.settings!.get(MODULE_ID,"patrolNarrow");
   const width=()=>narrow?136:240;
-  let saved=positions.get(positionKey);
-  if(!saved)try {
-    const value=JSON.parse(localStorage.getItem(positionKey)??"null");
-    if(value && Number.isFinite(value.left) && Number.isFinite(value.top))saved={left:value.left,top:value.top};
-  } catch { /* Retain normal placement when browser storage is unavailable. */ }
+  const position=game.settings!.get(MODULE_ID,"patrolPosition");
+  let saved = position && typeof position.left==="number" && typeof position.top==="number" ? {left:position.left,top:position.top} : undefined;
+  const preference = viewPreference<{left:number;top:number}>(value => game.settings!.set(MODULE_ID,"patrolPosition",value));
   const restored=saved?{left:Math.max(0,Math.min(saved.left,innerWidth-width())),top:Math.max(0,Math.min(saved.top,innerHeight-40))}:{};
-  class PatrolDialog extends Dialog {
-    override setPosition(position?:Partial<Omit<Application.Position,"zIndex">>) {
-      const result=super.setPosition(position);
+  class PatrolDialog extends ScenePanel {
+    override setPosition(position?:Parameters<ScenePanel["setPosition"]>[0]) {
+      const result=super.setPosition(position ?? {});
       if(result && typeof result.left==="number" && typeof result.top==="number" && Number.isFinite(result.left) && Number.isFinite(result.top)){
-        const value={left:result.left,top:result.top};positions.set(positionKey,value);
-        try {localStorage.setItem(positionKey,JSON.stringify(value));}catch { /* Session memory remains available. */ }
+        if(saved?.left !== result.left || saved.top !== result.top){
+          saved={left:result.left,top:result.top};
+          preference.update(saved);
+        }
       }
       return result;
     }
@@ -129,7 +131,7 @@ export function openPatrolController(edit:(token?:TokenDocument)=>Promise<void>)
     }
   };
   const close=()=>{void dialog.close();};
-  const dialog=new PatrolDialog({title:"Scene Tools - Patrol",content,buttons:{},render:html=>{
+  const dialog=new PatrolDialog({title:"Scene Tools - Patrol",content,render:html=>{
     root=(html as JQuery)[0]!;
     root.querySelector('[data-scene-toggle]')!.addEventListener('click',()=>void run(()=>setScenePatrolStopped(scene,!scenePatrolStopped(scene))));
     root.querySelector('[data-scene-add]')!.addEventListener('click',()=>void run(()=>edit()));
@@ -144,12 +146,12 @@ export function openPatrolController(edit:(token?:TokenDocument)=>Promise<void>)
     layout.addEventListener("click",()=>{
       narrow=!narrow;
       showLayout();
-      const left=dialog.element[0]!.getBoundingClientRect().left;
+      const left=dialog.element.getBoundingClientRect().left;
       dialog.setPosition({width:width(),left:Math.max(0,Math.min(left,innerWidth-width()))});
-      try {localStorage.setItem(layoutKey,narrow?"narrow":"wide");} catch { /* Keep the current view. */ }
+      void game.settings!.set(MODULE_ID,"patrolNarrow",narrow).catch(console.error);
     });
     showLayout();
     signature="";refresh();if(timer)clearInterval(timer);timer=setInterval(refresh,500);
-  },close:()=>{clearOutline();if(timer)clearInterval(timer);Hooks.off('canvasTearDown',close);active=undefined;}},{id:"pneuma-patrol-controller",width:width(),height:"auto",resizable:false,...restored});
+  },close:()=>{void preference.flush().catch(console.error);clearOutline();if(timer)clearInterval(timer);Hooks.off('canvasTearDown',close);active=undefined;}},{id:"pneuma-patrol-controller",width:width(),height:"auto",resizable:false,...restored});
   Hooks.on('canvasTearDown',close);active=dialog;dialog.render(true);
 }

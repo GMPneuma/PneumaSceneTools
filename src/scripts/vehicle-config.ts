@@ -1,3 +1,7 @@
+import {renderSceneTemplate} from "./scene-templates.js";
+import {NativeFilePicker} from "./file-picker.js";
+import {confirmDialog} from "./scene-dialog.js";
+import {ScenePanel, choiceDialog} from "./scene-window.js";
 import {MODULE_ID} from "./settings.js";
 import {artworkCategories, type ArtworkCategory} from "./token-artwork.js";
 import {isVehicleToken} from "./vehicle-rotation.js";
@@ -104,11 +108,11 @@ export async function openVehicleConfig(token: TokenDocument): Promise<void> {
   const categories = artworkCategories("vehicle").sort((a,b)=>a.name.localeCompare(b.name,undefined,{numeric:true,sensitivity:"base"}));
   let closed = false;
   let disposeSizing = () => {};
-  const content = await renderTemplate(`modules/${MODULE_ID}/templates/vehicle-config.hbs`, {stats: initial, gm: true, selectedArtwork: selected ?? "",
+  const content = await renderSceneTemplate(`modules/${MODULE_ID}/templates/vehicle-config.hbs`, {stats: initial, gm: true, selectedArtwork: selected ?? "",
     canPromote: !token.actorLink, linked: token.actorLink,
     width: base.width, height: base.height, scale: Math.abs(token.texture.scaleX ?? 1),
     artwork: categories.map(row => ({...row,width:row.width ?? 2,height:row.height ?? 3,seatCount:row.seatLayout?.seats.length ?? 0,selected:row.folder === selected}))});
-  const dialog = new Dialog({title: `Configure ${token.name}`, content, buttons: {}, close: () => {closed = true;disposeSizing();}, render: html => {
+  const dialog = new ScenePanel({title: `Configure ${token.name}`, content,  close: () => {closed = true;disposeSizing();}, render: html => {
     const root = (html as JQuery)[0]!, alert = root.querySelector<HTMLElement>('[data-config-error]')!;
     // This dialog has form controls rather than native Dialog footer buttons.
     // Keep Tab's browser focus navigation out of Dialog/game keyboard handlers.
@@ -171,7 +175,7 @@ export async function openVehicleConfig(token: TokenDocument): Promise<void> {
       if (closed || request !== ticket) return;
       if (!texture || !("width" in texture) || !texture.width || !texture.height) throw new Error("Cannot load the artwork preview.");
       const draft: SeatLayout = {image,imageWidth:texture.width,imageHeight:texture.height,seats:structuredClone(seats?.seats ?? [])};
-      const markup = await renderTemplate(`modules/${MODULE_ID}/templates/vehicle-seat-controls.hbs`, {image,video:isArtworkVideo(image)});
+      const markup = await renderSceneTemplate(`modules/${MODULE_ID}/templates/vehicle-seat-controls.hbs`, {image,video:isArtworkVideo(image)});
       if (closed || request !== ticket) return;
       layout = draft;host.innerHTML = markup;
       const category = categories.find(row => row.folder === choice.value);
@@ -235,10 +239,7 @@ export async function openVehicleConfig(token: TokenDocument): Promise<void> {
     };
     const replaceArtwork = (work: () => Promise<void>) => run(async () => {
       if (loading || closed) return;
-      if (customized() && !await Dialog.confirm({
-        title: "Replace vehicle setup?", defaultYes: false,
-        content: "<p>Changing artwork can replace your seat names and positions, token footprint, and scale with the selected artwork's setup. Your current customizations may be lost.</p><p>Continue? Choose No to keep the current setup.</p>",
-      })) return;
+      if (customized() && !await confirmDialog({window: {title: "Replace vehicle setup?"}, content: "<p>Changing artwork can replace your seat names and positions, token footprint, and scale with the selected artwork's setup. Your current customizations may be lost.</p><p>Continue? Choose No to keep the current setup.</p>", rejectClose: false, yes: {default: false}, no: {default: true}})) return;
       if (!closed) await work();
     });
     root.querySelectorAll<HTMLButtonElement>('[data-category]').forEach(button => button.addEventListener('click', () => {
@@ -252,7 +253,7 @@ export async function openVehicleConfig(token: TokenDocument): Promise<void> {
     });
     refreshCategories();
     root.querySelector('[data-action="artwork-file"]')!.addEventListener('click',() => {
-      new FilePicker({type:"imagevideo",current:layout?.image ?? token.texture.src!,callback:path => {if (!closed && !busy && path !== layout?.image) replaceArtwork(() => preview(path));}}).render(true);
+      new NativeFilePicker({type:"imagevideo",current:layout?.image ?? token.texture.src!,callback:path => {if (!closed && !busy && path !== layout?.image) replaceArtwork(() => preview(path));}}).render(true);
     });
     for (const name of ['width','height','scale']) field(name).addEventListener('input',() => {dirty = true;resize();});
     const drive = root.querySelector<HTMLInputElement>('[name="playersCanDrive"]');
@@ -268,8 +269,7 @@ export async function openVehicleConfig(token: TokenDocument): Promise<void> {
       });
     }
     root.querySelector('[data-action="promote"]')?.addEventListener('click', () => run(async () => {
-      if (!await Dialog.confirm({title: "Promote Vehicle", defaultYes: false,
-        content: "<p>Save pending edits and create a permanent Actor in SceneTools/Promoted Vehicles? This token will link to the Actor. Its prototype token will retain the vehicle artwork, footprint, rotation pivot, and seats.</p>"})) return;
+      if (!await confirmDialog({window: {title: "Promote Vehicle"}, content: "<p>Save pending edits and create a permanent Actor in SceneTools/Promoted Vehicles? This token will link to the Actor. Its prototype token will retain the vehicle artwork, footprint, rotation pivot, and seats.</p>", rejectClose: false, yes: {default: false}, no: {default: true}})) return;
       if (closed) return;
       await saveDraft();
       await promoteVehicle(token);
@@ -287,7 +287,7 @@ function chooseSeatPassenger(vehicle: TokenDocument): Promise<TokenDocument | un
   const available = vehicle.parent?.tokens.filter(token => isPassenger(token) && token.isOwner && !assignment(token)) ?? [];
   if (!available.length) throw new Error("No unseated character tokens are available on this scene.");
   return new Promise(resolve => {
-    new Dialog({title:"Enter vehicle",content:'<p>Entering saves pending vehicle edits.</p><label>Scene token <select name="seatPassenger"></select></label>',
+    choiceDialog({title:"Enter vehicle",content:'<p>Entering saves pending vehicle edits.</p><label>Scene token <select name="seatPassenger"></select></label>',
       render: html => {
         const select = (html as JQuery)[0]!.querySelector<HTMLSelectElement>('[name="seatPassenger"]')!;
         for (const token of available) {const option = document.createElement('option');option.value = token.id!;option.textContent = `${token.name} (${token.id})`;select.append(option);}

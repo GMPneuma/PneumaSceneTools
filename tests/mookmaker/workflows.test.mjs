@@ -1,3 +1,4 @@
+import '../window-environment.mjs';
 import test from "node:test";
 import assert from "node:assert/strict";
 import {environment, Collection,applyChanges} from "../netarch/helpers.mjs";

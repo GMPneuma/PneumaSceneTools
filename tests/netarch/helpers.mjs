@@ -1,5 +1,6 @@
-import { MODULE_ID } from "../../dist/scripts/netarch/constants.js";
-import { freshAP } from "../../dist/scripts/netarch/model.js";
+import '../window-environment.mjs';
+const MODULE_ID="pneuma-scenetools";
+const freshAP=()=>({accessPoint:true,type:"computer"});
 
 export class Collection extends Map {
   constructor(entries = []) { super(entries.map((entry) => [entry.id, entry])); }
@@ -62,7 +63,7 @@ export function environment() {
     actors: new Collection(), items: new Collection(), folders: new Collection(), scenes: new Collection(),
     documentTypes: { Actor: ["character", "container", "mook"] },
     settings: { get: (_module, key) => values.get(key), set: async (_module, key, value) => values.set(key, value), register: () => {} },
-    time: { serverTime: 10000 }, system: { id: "cyberpunk-red-core" }, release: { generation: 12 },
+    time: { serverTime: 10000 }, system: { id: "cyberpunk-red-core" }, release: { generation: 13 },
   };
   game.users.activeGM=gm;
   globalThis.CONFIG={RegionBehavior:{dataModels:{}}};
@@ -111,6 +112,7 @@ export function makeToken(scene, id = "ap", { ap = true, owners = ["player"], ..
     actor, actorId: actor.id, actorLink: false, hidden: true, x: 0, y: 0, width: 0.5, height: 0.5,
     texture: { src: `modules/${MODULE_ID}/assets/computer.svg`, scaleX: 1, scaleY: 1 },
     flags: ap ? { [MODULE_ID]: freshAP() } : {},
+    getCenterPoint() {return {x:this.x+this.width*50,y:this.y+this.height*50,elevation:this.elevation??0};},
     updateSource(changes) { applyChanges(this, changes); },
     async update(changes) { await Hooks.call("preUpdateToken", this, changes); applyChanges(this, changes); await Hooks.call("updateToken", this, changes); return this; },
     ...extra,

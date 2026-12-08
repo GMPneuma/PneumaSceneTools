@@ -48,13 +48,13 @@ export function addPinJournalButton(page:JournalEntryPage,root:HTMLElement):void
 export function registerPinJournal():void {
   for(const hook of ['createNote','updateNote','deleteNote','createScene','deleteScene'])Hooks.on(hook,()=>{linkedPages=undefined;});
   Hooks.on('updateScene',(_scene:Scene,changes:object)=>{if(pinningChanged(changes)||changesSeatFields(changes,['notes']))linkedPages=undefined;});
-  Hooks.on('renderJournalPageSheet',(app:{object:JournalEntryPage},html:JQuery)=>{
-    const pageRoot=html[0]?.closest<HTMLElement>('.journal-entry-page[data-page-id]');
-    if(pageRoot)addPinJournalButton(app.object,pageRoot);
+  Hooks.on('renderJournalEntryPageSheet',(app:{document:JournalEntryPage},html:HTMLElement)=>{
+    const pageRoot=html.closest<HTMLElement>('.journal-entry-page[data-page-id]');
+    if(pageRoot)addPinJournalButton(app.document,pageRoot);
   });
-  Hooks.on('renderJournalSheet',(app:{object:JournalEntry},html:JQuery)=>{
-    for(const root of html[0]?.querySelectorAll<HTMLElement>('.journal-entry-page[data-page-id]')??[]){
-      const page=app.object.pages.get(root.dataset.pageId!);if(page)addPinJournalButton(page,root);
+  Hooks.on('renderJournalEntrySheet',(app:{document:JournalEntry},html:HTMLElement)=>{
+    for(const root of html.querySelectorAll<HTMLElement>('.journal-entry-page[data-page-id]')){
+      const page=app.document.pages.get(root.dataset.pageId!);if(page)addPinJournalButton(page,root);
     }
   });
 }

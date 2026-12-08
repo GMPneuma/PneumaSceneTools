@@ -1,5 +1,7 @@
 # Master roadmap
 
+- [ ] Export fresh Mook, Hazard Actor, and Vehicle Actor templates from the Foundry v13 Cyberpunk RED world. Once supplied, verify embedded Items, artwork paths, and internal references, then bundle the approved exports in the local v13 build.
+
 - Name dialogs advise duplicating starter tables for personal name lists.
 
 - Bundled Mook name RollTables use a custom name-badge/dice icon. Existing starter tables with the default icon receive it automatically; custom artwork is preserved.
@@ -551,3 +553,5 @@ Hazards layout correction (2026-10-13, local/unreleased): Hazard details are on 
 Settings search correction (v0.8.11, 2026-11-16): grouped native setting rows preserve their category on the immediate parent so Foundry v12 search keeps matching module categories visible. Labels, hints, menu buttons, nested groups, clear-search behavior and draft controls are covered by a browser regression using the native search method. Live Foundry validation remains pending.
 
 Settings-search layout follow-up (v0.8.12, 2026-11-16): hide empty group headings when native search filters out all descendant settings; nested groups with matches remain visible, and clearing the filter restores headings. Native category identifiers and draft controls are preserved. Browser regression reproduced the original empty groups and verifies the correction.
+
+NetArch Scanner and Access Points transferred to NET Tools v13. Hazard integration remains in Scene Tools.

@@ -148,6 +148,7 @@ export function routingWorld(token:TokenDocument, config:PatrolConfig):PatrolWor
   if(!rect)return;
   const region=config.mode==="roam"?canvas.regions?.get(config.regionId):undefined;
   if(config.mode==="roam"&&!region)return;
+  const regionDocument = region?.document as (RegionDocument & {testPoint(point: Point & {elevation: number}): boolean}) | undefined;
   const boundaries=(region?.polygons ?? []).map(poly=>{
     const out:Point[]=[];for(let i=0;i<poly.points.length;i+=2)out.push({x:poly.points[i]!,y:poly.points[i+1]!});return out;
   });
@@ -159,7 +160,7 @@ export function routingWorld(token:TokenDocument, config:PatrolConfig):PatrolWor
   const clearHull=(hull:Point[],a:Point,b:Point,sweeps?:DriveSweep[],native=true,ignoreMoving=false)=>{
     if(blocked.some(other=>(!ignoreMoving||!other.moving)&&hullsOverlap(hull,other.hull)))return false;
     if(hull.some(p=>p.x<rect.x||p.y<rect.y||p.x>rect.x+rect.width||p.y>rect.y+rect.height))return false;
-    if(region&&!regionContainsSweep(hull,p=>region.testPoint(p,token.elevation),boundaries))return false;
+    if(regionDocument&&!regionContainsSweep(hull,p=>regionDocument.testPoint({...p,elevation:token.elevation}),boundaries))return false;
     // Vehicle edges may clip walls; bodies, reservations, Region and scene bounds remain full-sized.
     const wallHulls=vehicle?(sweeps?sweeps.map(s=>s.wallHull):[vehicleWallHull(hull,a,b,scene.grid.size)]):[hull];
     if(walls.some(wall=>wallHulls.some(wallHull=>segmentInsideHull({x:wall.c[0],y:wall.c[1]},{x:wall.c[2],y:wall.c[3]},wallHull))))return false;

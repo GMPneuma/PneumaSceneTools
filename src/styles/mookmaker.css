@@ -526,5 +526,5 @@
 .pneuma-promotion-cleanup {display:flex;flex-direction:column;gap:7px;}
 .pneuma-promotion-cleanup h3 {font-size:13px;border:0;}
 .pneuma-promotion-cleanup button {margin:0;}
-.pneuma-mook-promotion .dialog-buttons {flex:0 0 auto;gap:8px;padding-top:12px;border-top:1px solid var(--color-border-light-primary);}
-.pneuma-mook-promotion .dialog-buttons button {margin:0;min-height:34px;}
+.pneuma-mook-promotion .form-footer {flex:0 0 auto;gap:8px;padding-top:12px;border-top:1px solid var(--color-border-light-primary);}
+.pneuma-mook-promotion .form-footer button {margin:0;min-height:34px;}

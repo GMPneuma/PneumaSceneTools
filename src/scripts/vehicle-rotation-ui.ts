@@ -1,15 +1,17 @@
+import {renderSceneTemplate} from "./scene-templates.js";
+import {ScenePanel} from "./scene-window.js";
 import {MODULE_ID} from "./settings.js";
 import {getVehiclePivot, getVehiclePose, isVehicleToken} from "./vehicle-rotation.js";
 import {vehiclePivotPosition, type VehiclePivot} from "./vehicle-rotation-geometry.js";
 
-const dialogs = new Map<string, Dialog>();
+const dialogs = new Map<string, ScenePanel>();
 
 export async function openVehiclePivot(token: TokenDocument): Promise<void> {
   if (!isVehicleToken(token) || !token.isOwner || token.parent?.grid.type === 1) return;
   const existing = dialogs.get(token.uuid);
-  if (existing) {existing.bringToTop(); return;}
+  if (existing) {existing.bringToFront(); return;}
   let pivot = getVehiclePivot(token);
-  const content = await renderTemplate(`modules/${MODULE_ID}/templates/vehicle-pivot.hbs`, {x: pivot.x * 100, y: pivot.y * 100});
+  const content = await renderSceneTemplate(`modules/${MODULE_ID}/templates/vehicle-pivot.hbs`, {x: pivot.x * 100, y: pivot.y * 100});
   // Template loading is asynchronous; recheck before creating a second dialog or a marker.
   if (dialogs.has(token.uuid) || !isVehicleToken(token) || !token.isOwner || token.parent?.tokens.get(token.id!) !== token) return;
   let marker: PIXI.Graphics | undefined;
@@ -28,7 +30,7 @@ export async function openVehiclePivot(token: TokenDocument): Promise<void> {
   const onUpdate = (updated: TokenDocument) => {if (updated.uuid === token.uuid) preview();};
   const onDelete = (deleted: TokenDocument) => {if (deleted.uuid === token.uuid) void dialog.close();};
   const onTearDown = () => {void dialog.close();};
-  const dialog = new Dialog({title: "Vehicle Rotation Pivot", content, buttons: {},
+  const dialog = new ScenePanel({title: "Vehicle Rotation Pivot", content,
     render: html => {
       const root = (html as JQuery)[0]!;
       const form = root.querySelector("form")!;

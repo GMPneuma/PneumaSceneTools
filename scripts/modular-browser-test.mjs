@@ -1,3 +1,4 @@
+import {prepareWindowPage} from './v13-window-fixture.mjs';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {resolve} from 'node:path';
@@ -6,6 +7,7 @@ const {chromium}=await import(process.env.PNEUMA_PLAYWRIGHT_MODULE ?? 'playwrigh
 const browser=await chromium.launch({headless:true,...(process.env.PNEUMA_BROWSER_CHANNEL?{channel:process.env.PNEUMA_BROWSER_CHANNEL}:{})});
 try {
   const page=await browser.newPage({viewport:{width:1000,height:900}}),errors=[];
+  await prepareWindowPage(page);
   page.on('pageerror',e=>errors.push(e.message));
   const template=Handlebars.compile(await readFile('dist/templates/modular-creator.hbs','utf8'));
   await page.exposeFunction('template',data=>template(data));

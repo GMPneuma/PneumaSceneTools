@@ -1,3 +1,4 @@
+import '../tests/window-environment.mjs';
 import assert from "node:assert/strict";
 import {planSelection} from "../dist/scripts/planning.js";
 import {isFoundryFolder, isVideo, mapIdentity, nameScore, rankImports, mediaForImport, matchingOverlays, scanRoot, uncoveredVariants} from "../dist/scripts/matching.js";

@@ -1,5 +1,6 @@
+import {choiceDialog, ScenePanel} from "../scene-window.js";
 import {withMookOperation} from "./operations.js";
-import {escapeHTML} from "../netarch/model.js";
+import {escapeHTML} from "../escape-html.js";
 import {confirmPurgeGear,hasSavedMook} from "./purge.js";
 import {
   CREATED_BY_MOOK_MAKER_FLAG,
@@ -90,8 +91,8 @@ async function promoteTokenUnlocked(token: Token): Promise<boolean> {
   }
 }
 
-export function confirmPromotion(token: Token, sourceDialog: Dialog): void {
-  new Dialog({
+export function confirmPromotion(token: Token, sourceDialog: ScenePanel): void {
+  choiceDialog({
     title: game.i18n!.localize("PNEUMA_MOOK_MAKER.Form.PromoteConfirmTitle"),
     content: `<section class="pneuma-promotion-content">
       <header class="pneuma-promotion-heading"><i class="fas fa-user-graduate" aria-hidden="true"></i><div><h2>${escapeHTML(token.name??token.actor?.name??"")}</h2><p>${game.i18n!.localize("PNEUMA_MOOK_MAKER.Form.PromoteDescription")}</p></div></header>

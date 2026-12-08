@@ -1,3 +1,4 @@
+import {choiceDialog} from "../scene-window.js";
 import {isNaturalWeapon} from "./weapons.js";
 import {withMookOperation} from "./operations.js";
 import {assertStoredChanges} from "../persistence.js";
@@ -51,23 +52,17 @@ function getRetainedAmmoSignatures(actor: Actor): Set<string> {
     ).toLocaleLowerCase();
     if (state !== "equipped" && state !== "carried") continue;
 
-    const ammoDataReference = String(
-      foundry.utils.getProperty(weapon, "system.magazine.ammoData.uuid") ?? "",
+    const installedItems = foundry.utils.getProperty(weapon, "system.installedItems.list");
+    // CPR loads the first installed ammo Item. The same list can start with weapon upgrades.
+    const installedAmmo = Array.isArray(installedItems)
+      ? installedItems.map(reference => referencedItem(actor, reference))
+        .find(item => String(item?.type) === "ammo")
+      : undefined;
+    const ammo = installedAmmo ?? referencedItem(
+      actor,
+      foundry.utils.getProperty(weapon, "system.magazine.ammoData.uuid"),
     );
-    let ammo = referencedItem(actor, ammoDataReference);
-    if (!ammo) {
-      const installedItems = foundry.utils.getProperty(
-        weapon,
-        "system.installedItems.list",
-      );
-      if (Array.isArray(installedItems)) {
-        ammo = installedItems
-          .filter((reference): reference is string => typeof reference === "string")
-          .map((reference) => referencedItem(actor, reference))
-          .find((item): item is Item => Boolean(item));
-      }
-    }
-    if (ammo) signatures.add(getAmmoSignature(ammo));
+    if (ammo && String(ammo.type) === "ammo") signatures.add(getAmmoSignature(ammo));
   }
   return signatures;
 }
@@ -180,7 +175,7 @@ async function purgeGearUnlocked(token: Token): Promise<boolean> {
       }];
     });
     if (unloadedWeaponUpdates.length > 0) {
-      await actor.updateEmbeddedDocuments("Item", unloadedWeaponUpdates);
+      await actor.updateEmbeddedDocuments("Item", structuredClone(unloadedWeaponUpdates));
       for (const update of unloadedWeaponUpdates) assertStoredChanges(token.actor?.items.get(update._id), update);
     }
     await actor.deleteEmbeddedDocuments("Item", ids);
@@ -198,7 +193,7 @@ async function purgeGearUnlocked(token: Token): Promise<boolean> {
           && update["system.installedItems.list"].every(reference => referencedItem(current, reference))
           && (!loadedAmmo.has(update._id) || referencedItem(current, loadedAmmo.get(update._id))));
         if (current && restorable.length) {
-          await current.updateEmbeddedDocuments("Item", restorable);
+          await current.updateEmbeddedDocuments("Item", structuredClone(restorable));
           for (const update of restorable) assertStoredChanges(token.actor?.items.get(update._id), update);
         }
       } catch (rollbackError) {
@@ -227,7 +222,7 @@ export async function confirmPurgeGear(token: Token): Promise<boolean> {
   if (isPurgeConfirmationEnabled()) {
     return new Promise<boolean>((resolve) => {
       let confirmed = false;
-      new Dialog({
+      choiceDialog({
         title: game.i18n!.localize("PNEUMA_MOOK_MAKER.Form.PurgeConfirmTitle"),
         content: `<p>${game.i18n!.format("PNEUMA_MOOK_MAKER.Form.PurgeWarning", { count })}</p>`,
         buttons: {

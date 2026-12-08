@@ -2,11 +2,12 @@ import {MODULE_ID} from "./settings.js";
 
 const FEATURES = [
   {title:"Quick Scene Importer", keys:["defaultGrid","defaultDarkness","defaultGlobalLight"]},
+  {title:"Soundboard", keys:["soundboardEnabled"]},
+  {title:"Scene Previews", keys:["scenePreviewsEnabled"]},
   {title:"Map POI", keys:["mapPinDefaultsMenu"]},
   {title:"Artwork", keys:["mookArtworkMenu","vehicleArtworkMenu"]},
   {title:"Scene Tools HUD", keys:["vehicleHudColorMode","vehicleHudColor"]},
   {title:"MookMaker", keys:["mookNameSettings","skillClassificationsMenu","confirmPurgeGear","retainWeaponAmmunition"]},
-  {title:"NetArch Scanner", keys:["manageTypes","revealStyle","visionRadius","scannerRadius","showRevealAll","autoPulse","pulseCount","pulseDuration","autoScanner"]},
 ] as const;
 
 export function groupFeatureSettings(html:JQuery|HTMLElement):void {
@@ -31,5 +32,11 @@ export function groupFeatureSettings(html:JQuery|HTMLElement):void {
 }
 
 export function registerSettingsLayout():void {
+  Hooks.once("setup", () => {
+    for (const key of ["soundboardEnabled", "scenePreviewsEnabled"] as const) {
+      const setting = game.settings!.settings.get(`${MODULE_ID}.${key}`);
+      if (setting) setting.config = !!game.user?.isGM;
+    }
+  });
   Hooks.on("renderSettingsConfig",(_app:SettingsConfig,html:JQuery)=>groupFeatureSettings(html));
 }

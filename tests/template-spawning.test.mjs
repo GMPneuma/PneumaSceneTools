@@ -1,3 +1,4 @@
+import './window-environment.mjs';
 globalThis.ImageHelper = {hasImageExtension: path => /\.(avif|bmp|gif|jpe?g|png|svg|webp)$/i.test(path)};
 globalThis.VideoHelper = {hasVideoExtension: path => /\.(m4v|mp4|ogv|webm)$/i.test(path)};
 import test from "node:test";

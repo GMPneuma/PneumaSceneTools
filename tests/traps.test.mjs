@@ -1,3 +1,4 @@
+import './window-environment.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
@@ -39,8 +40,8 @@ function setup(){
   time:{worldTime:100},system:{version:'0.92.4'},settings:{get:(_m,k)=>settings[k],set:async(_m,k,v)=>settings[k]=v},i18n:{localize:v=>v}};
  calls.cards=[];game.modules.get('pneuma-combattools').api={sceneEffects:{version:4,getAvoidanceResult:()=>null,create:async request=>{calls.cards.push(request);return 'effect-card';}}};
  game.users.activeGM=gm;
- globalThis.CONST={WALL_DOOR_STATES:{CLOSED:0},REGION_VISIBILITY:{LAYER:0,GAMEMASTER:1,ALWAYS:2},REGION_EVENTS:{TOKEN_ENTER:"tokenEnter",TOKEN_EXIT:"tokenExit",TOKEN_MOVE:"tokenMove",TOKEN_TURN_START:"tokenTurnStart",TOKEN_TURN_END:"tokenTurnEnd"},DOCUMENT_OWNERSHIP_LEVELS:{OWNER:3},ACTIVE_EFFECT_MODES:{ADD:2}};
- globalThis.CONFIG={RegionBehavior:{dataModels:{}},statusEffects:[{id:'prone',name:'Prone',changes:[]}],Canvas:{polygonBackends:{sight:{testCollision:()=>false},move:{testCollision:()=>false}}}};
+ globalThis.CONST={REGION_MOVEMENT_SEGMENTS:{MOVE:0},WALL_DOOR_STATES:{CLOSED:0},REGION_VISIBILITY:{LAYER:0,GAMEMASTER:1,ALWAYS:2},REGION_EVENTS:{TOKEN_ENTER:"tokenEnter",TOKEN_EXIT:"tokenExit",TOKEN_MOVE_WITHIN:"tokenMoveWithin",TOKEN_MOVE_IN:"tokenMoveIn",TOKEN_TURN_START:"tokenTurnStart",TOKEN_TURN_END:"tokenTurnEnd"},DOCUMENT_OWNERSHIP_LEVELS:{OWNER:3},ACTIVE_EFFECT_MODES:{ADD:2}};
+ globalThis.CONFIG={Token:{movement:{actions:{walk:{teleport:false},blink:{teleport:true}}}},RegionBehavior:{dataModels:{}},statusEffects:[{id:'prone',name:'Prone',changes:[]}],Canvas:{polygonBackends:{sight:{testCollision:()=>false},move:{testCollision:()=>false}}}};
  globalThis.ui={notifications:{error:m=>calls.errors.push(m)}};
  globalThis.Hooks={on:(h,f)=>{const all=hooks.get(h)??[];all.push(f);hooks.set(h,all)}};
  globalThis.fromUuid=async uuid=>docs.get(uuid)??null;
@@ -48,7 +49,7 @@ function setup(){
  globalThis.ChatMessage={getWhisperRecipients:()=>[gm],getSpeaker:()=>({}),create:async data=>{
    const m=add({...structuredClone(data),id:`m${++sequence}`,uuid:`ChatMessage.${sequence}`});game.messages.set(m.id,m);return m;
  }};
- const scene={id:'s',uuid:'Scene.s',grid:{size:100,distance:2,measurePath:([a,b])=>({distance:Math.hypot(b.x-a.x,b.y-a.y)/50})},globalLight:true,
+ const scene={id:'s',uuid:'Scene.s',grid:{size:100,distance:2,measurePath:([a,b])=>({distance:Math.hypot(b.x-a.x,b.y-a.y)/50})},environment:{globalLight:{enabled:true}},
    regions:new Collection(),tokens:new Collection(),walls:new Collection(),updateEmbeddedDocuments:async()=>[],
    createEmbeddedDocuments:async(_type,data)=>data.map(entry=>{
      if(_type==='Region'){
@@ -66,6 +67,8 @@ function setup(){
      deleteEmbeddedDocuments:async(_kind,ids)=>ids.forEach(id=>actor.effects.delete(id))};
    actor.update=async changes=>{applyChanges(actor,changes);return actor};
    const t=add({id,uuid:`Scene.s.Token.${id}`,documentName:'Token',name:id,parent:scene,x,y,width:1,height:1,elevation:0,rotation:0,actor,actorId:id,flags:{}});
+   t.getCenterPoint=()=>({x:t.x+t.width*50,y:t.y+t.height*50,elevation:t.elevation});
+   t.testInsideRegion=region=>region.tokens.has(t);
    t.delete=async()=>scene.tokens.delete(id);scene.tokens.set(id,t);return t;
  }
  const body=makeToken("body",0,0);body.flags[M]={hazardBody:"Scene.s.SceneToolsHazard.trap"};
@@ -122,24 +125,43 @@ test('destroyed devices and changed configurations reject stale approval',async(
  f.body.actor.system.derivedStats.hp.value=0;assert.equal(operational(f.hazard),false);await assert.rejects(()=>resolve(m,'approve'),/destroyed/);
  f.body.actor.system.derivedStats.hp.value=1;f.t().dv=12;await assert.rejects(()=>resolve(m,'approve'),/configuration changed/);
 });
+// Supply native path segments only when the handler requests the executed waypoints.
+function movementEvent(f, segments, name='tokenMoveWithin') {
+ const origin={x:0,y:0,elevation:0}, end={x:100,y:0,elevation:0};
+ const movement={origin,passed:{waypoints:[end]},pending:{waypoints:[{x:999,y:999}]}};
+ f.target.segmentizeRegionMovementPath=(region,path)=>{assert.equal(region,f.region);assert.deepEqual(path,[origin,end]);return segments.map(s=>({action:'walk',...s}));};
+ return {name,region:f.region,data:{token:f.target,movement}};
+}
 test('native movement segments catch crossings and deduplicate entry callbacks',async()=>{
  const f=setup();registerBehavior();const handler=CONFIG.RegionBehavior.dataModels['pneuma-scenetools.trap'].events;
- const event={region:f.region,data:{token:f.target,segments:[{type:1},{type:0,from:{x:0,y:50},to:{x:100,y:50}},{type:-1}]}};
- await handler.tokenMove.call({behavior:{id:'behavior'}},{...event,name:'tokenMove'});
+ const event=movementEvent(f,[{type:1}], 'tokenMoveIn');
+ assert.equal(handler.tokenMoveOut,undefined);
+ await handler.tokenMoveIn.call({behavior:{id:'behavior'}},event);
  await handler.tokenEnter.call({behavior:{id:'behavior'}},{...event,name:'tokenEnter'});
  assert.equal(game.messages.size,1);assert.equal(f.calls.effects.length,0);
- await resolve(game.messages.contents[0],'skip');game.user=game.users.get('player');await regionEvent({...event,name:'tokenMove'});assert.equal(game.messages.size,1);
- game.user=game.users.get('gm');f.region.behaviors.get('behavior').disabled=true;await regionEvent({...event,name:'tokenMove'});assert.equal(game.messages.size,1);
+ await resolve(game.messages.contents[0],'skip');game.user=game.users.get('player');await regionEvent(event);assert.equal(game.messages.size,1);
+ game.user=game.users.get('gm');f.region.behaviors.get('behavior').disabled=true;await regionEvent(event);assert.equal(game.messages.size,1);
 });
 test('native inside segments count distance; holes, outside segments and teleports do not',async()=>{
  const f=setup();f.t().triggers=['move'];f.t().distance=3;f.region.tokens.add(f.target);
- const event={name:'tokenMove',region:f.region,data:{token:f.target,segments:[{type:0,from:{x:0,y:0},to:{x:50,y:0}},{type:-1,from:{x:50,y:0},to:{x:100,y:0}},{type:0,from:{x:100,y:0},to:{x:150,y:0}}]}};
+ const segments=[{type:0,from:{x:0,y:0},to:{x:50,y:0}},{type:-1,from:{x:50,y:0},to:{x:100,y:0}},{type:0,from:{x:100,y:0},to:{x:150,y:0}}];
+ const event=movementEvent(f,segments);
  await regionEvent(event);assert.equal(game.messages.size,0);assert.equal(f.t().moveProgress.pc,2);
- await regionEvent({...event,data:{...event.data,teleport:true}});assert.equal(f.t().moveProgress.pc,2);
- await regionEvent(event);assert.equal(game.messages.size,1);assert.equal(f.t().moveProgress.pc,1);
+ await regionEvent(movementEvent(f,segments.map(s=>({...s,action:'blink'}))));assert.equal(f.t().moveProgress.pc,2);
+ await regionEvent(movementEvent(f,segments));assert.equal(game.messages.size,1);assert.equal(f.t().moveProgress.pc,1);
  f.region.tokens.delete(f.target);await regionEvent({name:'tokenExit',region:f.region,data:{token:f.target}});
  assert.equal(f.t().moveProgress.pc,1); // Membership exit may precede the completed native movement event.
  await regionEvent(event);assert.equal(f.t().moveProgress.pc,0);
+});
+test('entry starts fresh progress and mixed movement excludes only the teleport leg',async()=>{
+ const f=setup();Object.assign(f.t(),{triggers:['move'],distance:3});f.t().moveProgress.pc=2;
+ const walk={type:0,from:{x:0,y:0},to:{x:50,y:0}};
+ const event=movementEvent(f,[{type:1},walk,{...walk,action:'blink'}],'tokenMoveIn');
+ f.target.testInsideRegion=(region,position)=>{
+   assert.equal(region,f.region);assert.equal(position,event.data.movement.passed.waypoints[0]);return true;
+ };
+ await regionEvent(event);
+ assert.equal(f.t().moveProgress.pc,1);assert.equal(game.messages.size,0);
 });
 test('native turn events and membership govern targets without an updateToken geometry engine',async()=>{
  const f=setup();registerRuntime();await f.hook('updateToken',f.target,{x:0});assert.equal(game.messages.size,0);
@@ -150,9 +172,49 @@ test('camera respects range, walls, illumination and elevation, without repeat s
  const f=setup();Object.assign(f.t(),{triggers:['detect'],deviceId:'device',range:10,angle:90,anchor:{x:0,y:0},minElevation:0,maxElevation:5});f.region.elevation={bottom:0,top:5};
  f.target.x=-50;f.target.y=150;assert.equal(cameraSees(f.hazard,f.target),true);
  CONFIG.Canvas.polygonBackends.sight.testCollision=()=>true;assert.equal(cameraSees(f.hazard,f.target),false);CONFIG.Canvas.polygonBackends.sight.testCollision=()=>false;
- f.scene.globalLight=false;assert.equal(cameraSees(f.hazard,f.target),false);f.t().darkness=true;assert.equal(cameraSees(f.hazard,f.target),true);
+ f.scene.environment.globalLight.enabled=false;assert.equal(cameraSees(f.hazard,f.target),false);f.t().darkness=true;assert.equal(cameraSees(f.hazard,f.target),true);
  f.target.elevation=6;assert.equal(cameraSees(f.hazard,f.target),false);f.target.elevation=0;
  registerRuntime();await f.hook('canvasReady');assert.equal(game.messages.size,1);await resolve(game.messages.contents[0],'skip');await f.hook('updateWorldTime');assert.equal(game.messages.size,1);
+});
+test('stationary camera targets follow refreshed global and ambient lighting', async () => {
+ const f = setup();
+ Object.assign(f.t(), {triggers:['detect'], deviceId:'device', range:10});
+ // The global light is configured, but its darkness threshold initially makes it inactive.
+ const globalLight = {active:false};
+ canvas.environment = {globalLightSource:globalLight};
+ canvas.effects = {lightSources:new Map()};
+ registerRuntime();
+ await f.hook('canvasReady');
+ assert.deepEqual(f.t().detected, []);
+ globalLight.active = true;
+ await f.hook('lightingRefresh');
+ assert.deepEqual(f.t().detected, [f.target.id]);
+ await resolve(game.messages.contents[0], 'skip');
+ await f.hook('lightingRefresh');
+ assert.equal(game.messages.size, 1);
+ globalLight.active = false;
+ await f.hook('lightingRefresh');
+ assert.deepEqual(f.t().detected, []);
+ canvas.effects.lightSources.set('lamp', {active:true, shape:{contains:()=>true}});
+ await f.hook('lightingRefresh');
+ assert.deepEqual(f.t().detected, [f.target.id]);
+ assert.equal(game.messages.size, 2);
+ canvas.effects.lightSources.clear();
+ await f.hook('lightingRefresh');
+ assert.deepEqual(f.t().detected, []);
+});
+test('camera resumes a saved list above 100 targets and detects new arrivals once', async () => {
+ const f = setup();
+ const saved = Array.from({length:101}, (_, i) => f.makeToken('seen'+i).id);
+ Object.assign(f.t(), {triggers:['detect'], deviceId:'device', range:10, detected:saved});
+ await scanCamera(f.hazard);
+ assert.equal(game.messages.size, 1);
+ assert.deepEqual(new Set(f.t().detected), new Set([...saved, f.target.id]));
+ await scanCamera(f.hazard);
+ assert.equal(game.messages.size, 1);
+ f.target.x = 5000;
+ await scanCamera(f.hazard, f.target);
+ assert.deepEqual(f.t().detected, saved);
 });
 test('linked device cycles terminate and each downstream activation requires approval',async()=>{
  const f=setup();const other=sceneHazard(f.scene,'other');f.scene.flags[M].hazards.other={...blankTrap(),triggerRegionId:'trap',hp:10,bodyId:'body',armed:true,actions:[{...blankAction('triggerHazard'),hazardId:'trap'}]};f.t().actions=[{...blankAction('triggerHazard'),hazardId:'other'}];
@@ -196,13 +258,24 @@ test('fall effects only lower elevation; door effects only close doors',async()=
 });
 test('Scanner link uses native AP flags/icons and follows the physical device',async()=>{
  const f=setup();Object.assign(f.t(),{deviceId:'device',apType:'camera'});
- const template={id:'cameraTemplate',flags:{[M]:{templateType:'camera'}},getTokenDocument:async p=>({toObject:()=>({...p,actorId:'cameraTemplate',width:.5,height:.5,texture:{src:'modules/pneuma-scenetools/assets/camera.svg'}})})};game.actors.set(template.id,template);
+ const apModule="pneuma-nettools";
+ game.modules.set(apModule,{active:true,api:{netArchScanner:{accessPointTypes:()=>[{id:"camera",label:"Camera"}],freshAP:type=>({accessPoint:true,type}),typeImage:()=>"camera.svg"}}});
+ const template={id:'cameraTemplate' ,flags:{[apModule]:{templateType:'camera'}},getTokenDocument:async p=>({toObject:()=>({...p,actorId:'cameraTemplate',width:.5,height:.5,texture:{src:'modules/pneuma-scenetools/assets/camera.svg'}})})};game.actors.set(template.id,template);
  const placed=await createHazardAccessPoint(f.scene,f.t());f.t().apId=placed.id;await syncAccessPoint(f.hazard);
- const marker=f.scene.tokens.get(f.t().apId);assert.equal(marker.flags[M].accessPoint,true);assert.equal(marker.flags[M].type,'camera');assert.match(marker.texture.src,/camera.svg$/);assert.equal(marker.hidden,true);
+ const marker=f.scene.tokens.get(f.t().apId);assert.equal(marker.flags[apModule].accessPoint,true);assert.equal(marker.flags[apModule].type,'camera');assert.match(marker.texture.src,/camera.svg$/);assert.equal(marker.hidden,true);
  marker.texture.src='custom-camera.webp';f.body.x=350;await syncAccessPoint(f.hazard);assert.equal(marker.x,375);assert.equal(marker.texture.src,'custom-camera.webp');assert.equal(f.device.flags[M]?.accessPoint,undefined);
  f.scene.tokens.delete(marker.id);await syncAccessPoint(f.hazard);assert.equal(f.t().apId,'');
  assert.equal(await createHazardAccessPoint(f.scene,{...f.t(),apId:marker.id}).then(ap=>ap.actorId),'cameraTemplate');
  f.t().apId=marker.id;f.scene.tokens.set(marker.id,marker);
+ const provider=game.modules.get(apModule);
+ provider.api.netArchScanner.accessPointTypes=()=>[];
+ await syncAccessPoint(f.hazard);
+ assert.equal(f.t().apId,marker.id);
+ assert.equal(marker.texture.src,'custom-camera.webp');
+ provider.active=false;
+ assert.equal(hazardIssues(f.t(),f.hazard).some(issue=>issue.field==='apType'),false);
+ await syncAccessPoint(f.hazard);
+ assert.equal(f.scene.tokens.get(marker.id),marker);
  f.t().apType='';await syncAccessPoint(f.hazard);assert.equal(f.scene.tokens.has(marker.id),false);
 });
 test('hazard edits preserve native Region visibility and save incomplete dependencies inactive',async()=>{
@@ -213,7 +286,7 @@ test('hazard edits preserve native Region visibility and save incomplete depende
 test('exit membership before movement does not discard the last inside distance',async()=>{
  const f=setup();f.t().triggers=['move'];f.t().distance=3;f.t().moveProgress.pc=2;
  await regionEvent({name:'tokenExit',region:f.region,data:{token:f.target}});
- await regionEvent({name:'tokenMove',region:f.region,data:{token:f.target,segments:[{type:0,from:{x:0,y:0},to:{x:50,y:0}},{type:-1,from:{x:50,y:0},to:{x:150,y:0}}]}});
+ await regionEvent(movementEvent(f,[{type:0,from:{x:0,y:0},to:{x:50,y:0}},{type:-1,from:{x:50,y:0},to:{x:150,y:0}}]));
  assert.equal(game.messages.size,1);assert.equal(f.t().moveProgress.pc,0);
 });
 
@@ -992,7 +1065,7 @@ test('device turns expand a region once and retain same-turn duplicate protectio
 test('movement progress writes only changed distances and still resets on exit',async()=>{
  const f=setup();Object.assign(f.t(),{triggers:['move'],distance:2});f.region.tokens.add(f.target);
  let writes=0;const update=f.scene.update;f.scene.update=async changes=>{writes++;return update(changes);};
- const move=distance=>regionEvent({name:'tokenMove',region:f.region,data:{token:f.target,segments:[{type:0,from:{x:0,y:0},to:{x:distance*50,y:0}}]}});
+ const move=distance=>regionEvent(movementEvent(f,[{type:0,from:{x:0,y:0},to:{x:distance*50,y:0}}]));
  await move(0);assert.equal(writes,0);
  await move(1);assert.equal(writes,1);assert.equal(f.t().moveProgress.pc,1);
  await move(0);assert.equal(writes,1);

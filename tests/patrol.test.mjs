@@ -1,3 +1,4 @@
+import './window-environment.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {defaults,validateConfig,findPath,footprint,overlaps,nextStop,sweptHull,segmentInsideHull,regionContainsSweep} from '../dist/scripts/patrol-model.js';
@@ -23,7 +24,7 @@ function setup(gridType=1){
   globalThis.game={user:{id:'gm',isGM:true},users:{activeGM:{id:'gm'}},paused:false,combats:collection([])};
   const hooks=new Map();globalThis.Hooks={on:(n,fn)=>{const list=hooks.get(n)??[];list.push(fn);hooks.set(n,list);},once(){}};
   const scene={id:'scene',documentName:'Scene',grid:{size:100,type:gridType},tokens:collection([]),walls:collection([]),regions:collection([{id:'region',name:'Bar'}])};
-  const region={bounds:{x:0,y:0,width:1000,height:1000},polygons:[{points:box.flatMap(v=>[v.x,v.y])}],testPoint:q=>q.x>=0&&q.y>=0&&q.x<=1000&&q.y<=1000};
+  const region={bounds:{x:0,y:0,width:1000,height:1000},polygons:[{points:box.flatMap(v=>[v.x,v.y])}],document:{testPoint:q=>q.x>=0&&q.y>=0&&q.x<=1000&&q.y<=1000}};
   globalThis.canvas={ready:true,scene,dimensions:{sceneRect:{x:0,y:0,width:1000,height:1000}},regions:{get:id=>id==='region'?region:undefined}};
   registerPatrolRuntime();
   function token(id,x,y,config={}){
@@ -93,7 +94,8 @@ test('closed doors block, open doors pass, and footprint cannot leave scene',()=
 test('roaming stays wholly in Region and respects elevation through native testPoint',()=>{
   const {token,region}=setup();const a=token('a',100,100);const config={...defaults(),mode:'roam',regionId:'region'};
   assert.equal(routingWorld(a,config).canMove(p(150,150),p(990,150)),false);
-  region.testPoint=(point,elevation)=>elevation===10;a.elevation=0;assert.equal(routingWorld(a,config).canMove(p(150,150),p(250,150)),false);
+  region.document.testPoint=point=>point.elevation===10;a.elevation=0;assert.equal(routingWorld(a,config).canMove(p(150,150),p(250,150)),false);
+  a.elevation=10;assert.equal(routingWorld(a,config).canMove(p(150,150),p(250,150)),true);
 });
 test('draft edits do not mutate saved token flags',()=>{
   const {token}=setup();const a=token('a',0,0,{stops:[{x:50,y:50,wait:3}]});patrolConfig(a).stops[0].x=500;assert.equal(patrolConfig(a).stops[0].x,50);
@@ -274,7 +276,7 @@ test('gridless Region roaming prefers long trips and uses one-second segments wi
 
 test('small Regions retain shorter roaming destinations when long trips cannot fit',async()=>{
   const {token,region}=setup();region.bounds={x:0,y:0,width:300,height:300};
-  region.testPoint=q=>q.x>=0&&q.y>=0&&q.x<=300&&q.y<=300;
+  region.document.testPoint=q=>q.x>=0&&q.y>=0&&q.x<=300&&q.y<=300;
   const a=token('a',0,0,{mode:'roam',regionId:'region',enabled:true});
   const old=Math.random;Math.random=()=>0.75;
   try{await tickPatrols(0);assert.equal(patrolStatus(a),'Moving');assert.ok(a.writes.length);}
@@ -661,7 +663,7 @@ test('wall tolerance keeps token collisions, Region boundaries and native collis
  assert.equal(routingWorld(a,patrolConfig(a)).canMove(p(450,600),p(450,300)),false,'Token in the clipped edge still blocks');
  a.parent.tokens.contents.splice(a.parent.tokens.contents.indexOf(blocker),1);
  a.object.checkCollision=()=>true;assert.equal(routingWorld(a,patrolConfig(a)).canMove(p(450,600),p(450,300)),false);
- a.object.checkCollision=()=>false;region.testPoint=q=>q.x>=350&&q.x<=550&&q.y>=0&&q.y<=1000;
+ a.object.checkCollision=()=>false;region.document.testPoint=q=>q.x>=350&&q.x<=550&&q.y>=0&&q.y<=1000;
  assert.equal(routingWorld(a,{...patrolConfig(a),mode:'roam',regionId:'region'}).canMove(p(450,600),p(450,300)),false,'Region boundaries do not receive wall tolerance');
 });
 test('wall core retains the entire movement sweep and a nonzero small-vehicle footprint',()=>{

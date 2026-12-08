@@ -1,3 +1,8 @@
+import {renderSceneTemplate} from "./scene-templates.js";
+import {NativeFilePicker} from "./file-picker.js";
+import {confirmDialog} from "./scene-dialog.js";
+import {ScenePanel, SceneWindow} from "./scene-window.js";
+import {addSceneButton, type SceneTools} from "./scene-controls.js";
 import {installPinScaling} from "./map-pins-scale.js";
 import {registerPinJournal} from "./map-pin-journal.js";
 import {openPinTransfer} from "./map-pin-transfer-ui.js";
@@ -43,9 +48,15 @@ function sectionChoices(container:HTMLElement,page:JournalEntryPage|undefined,in
 }
 export async function openPinTemplate():Promise<void> { await openPinDefaults(); }
 
-const managers=new Map<string,Dialog>();
+const managers=new Map<string, ScenePanel>();
 const creationTemplates=new WeakMap<NoteDocument,JournalEntry>();
-const creationSheets=new Map<string,NoteConfig>();
+declare class PinNoteSheet extends foundry.applications.api.ApplicationV2 {
+  constructor(options: {document: NoteDocument; position: {width: number}});
+  document: NoteDocument;
+  readonly form: HTMLFormElement;
+  protected _processSubmitData(event: SubmitEvent, form: HTMLFormElement, data: Record<string, unknown>, options: object): Promise<void>;
+}
+const creationSheets=new Map<string,PinNoteSheet>();
 const initializedDrafts=new WeakSet<NoteDocument>();
 function fillVisualDefaults(form:HTMLElement):void {
   for(const [name,value] of Object.entries(pinVisualDefaults())){
@@ -150,8 +161,8 @@ function visualPanel(basic:HTMLElement,special:HTMLElement,note:NoteDocument,res
   });
   return apply;
 }
-function renderPinConfig(app:NoteConfig,html:JQuery):void {
-  const note=app.object,root=html[0];
+function renderPinConfig(app:PinNoteSheet,root:HTMLElement):void {
+  const note=app.document;
   if(!root||!game.user?.isGM||!pinningEnabled(note.parent)||root.querySelector(".pneuma-pin-editor"))return;
   const form=root.matches("form")?root:root.querySelector("form");
   if(!form)return;
@@ -169,15 +180,17 @@ function renderPinConfig(app:NoteConfig,html:JQuery):void {
   // Move the original nodes so Foundry's native listeners and field values survive.
   const submit=form.querySelector('button[type="submit"]');
   const footer=submit?.closest("footer")??submit;
-  for(const child of [...form.childNodes])if(child!==footer)basic.append(child);
+  const body = form.querySelector<HTMLElement>('[data-application-part="body"]');
+  if (!body) return;
+  for (const child of [...body.childNodes]) basic.append(child);
   basic.insertAdjacentHTML("afterbegin","<legend>Location</legend>");
   const special=document.createElement("div");special.className="pneuma-map-pins";
   special.innerHTML=`<fieldset class="pin-icon-config"><legend>Icon</legend>${compactIconPicker(note.texture.src??"",true)}</fieldset>
   <fieldset class="pneuma-pin-hover-config"><legend>Journal hover preview</legend><div class="form-group"><label>Show preview</label><input type="checkbox" name="${prefix}.hover" ${info.hover?"checked":""}></div><div class="form-group"><label>Image page</label><div class="form-fields"><select name="${prefix}.imagePageId"></select></div></div><div class="form-group"><label>Description page</label><div class="form-fields"><select name="${prefix}.descriptionPageId"></select></div></div><h4>Hover fields</h4><input type="hidden" name="${prefix}.sections"><div class="pin-section-list"></div><p class="notes">Player visibility follows journal/page permissions.</p><input type="hidden" name="${prefix}.category" value="${escape(info.category)}"></fieldset>`;
-  content.append(basic,special);form.prepend(content);
+  content.append(basic,special);body.prepend(content);
   const apply=visualPanel(form,special,note,()=>requestAnimationFrame(()=>{if(form.isConnected)app.setPosition({height:"auto"});}));
   const actions=footer instanceof HTMLElement&&footer.matches("footer")?footer:document.createElement("footer");
-  if(actions!==footer){form.append(actions);if(submit)actions.append(submit);}
+  if(actions!==footer){body.after(actions);if(submit)actions.append(submit);}
   actions.classList.add("pneuma-scene-save-footer");
   actions.prepend(apply);
   // Keep native fields and listeners for submission; appearance mirrors are the
@@ -194,7 +207,7 @@ function renderPinConfig(app:NoteConfig,html:JQuery):void {
   image.closest(".form-group")!.before(imageRow);
   imageRow.querySelector("button")!.addEventListener("click",()=>{
     const field=imageRow.querySelector("input")!;
-    new FilePicker({type:"image",current:field.value,callback:path=>{field.value=path;field.dispatchEvent(new Event("change",{bubbles:true}));}}).render(true);
+    new NativeFilePicker({type:"image",current:field.value,callback:path=>{field.value=path;field.dispatchEvent(new Event("change",{bubbles:true}));}}).render(true);
   });
   const description=special.querySelector<HTMLSelectElement>(`[name="${prefix}.descriptionPageId"]`)!;
   const entry=basic.querySelector<HTMLSelectElement>('[name="entryId"]');
@@ -282,22 +295,22 @@ function renderPinConfig(app:NoteConfig,html:JQuery):void {
 }
 
 export async function openPinDefaults():Promise<void> {return openPinForm();}
-class PinDefaultsMenu extends FormApplication {
+class PinDefaultsMenu extends SceneWindow {
   constructor(){super({});}
-  override render(_force?:boolean,_options?:Partial<Application.RenderOptions>):this {
+  override async render():Promise<this> {
     void openPinDefaults().catch(e=>ui.notifications?.error(error(e)));return this;
   }
-  protected override async _updateObject(_event:Event,_data:object):Promise<void> {}
+  protected override async saveForm(_event:Event,_data:object):Promise<void> {}
 }
 
 export async function openMapPins(scene:Scene,editing?:NoteDocument,position?:{x:number;y:number}):Promise<void> {
   if(!game.user?.isGM||!pinningEnabled(scene))return;
   if(editing){editing.sheet?.render(true);return;}
   if(position)return openPinCreation(scene,position);
-  const existing=managers.get(scene.id!);if(existing?.rendered){existing.bringToTop();return;}
+  const existing=managers.get(scene.id!);if(existing?.rendered){existing.bringToFront();return;}
   const rows=scene.notes.contents.map(note=>`<div class="pin-row" data-id="${escape(note.id!)}"><input type="checkbox" class="pin-select" aria-label="Select ${escape(note.text||note.entry?.name||"Map pin")}"><span>${escape(note.text||note.entry?.name||"Map pin")}</span><button type="button" data-action="pan" title="Pan to pin" aria-label="Pan to pin"><i class="fas fa-crosshairs"></i></button><button type="button" data-action="journal" title="Open journal" aria-label="Open journal" ${note.entry?"":"disabled"}><i class="fas fa-book-open"></i></button><button type="button" data-action="permissions" title="${pinPermissionLabel(note)}" aria-label="${pinPermissionLabel(note)}" aria-pressed="${playersCanReadPin(note)}" ${pinPermissionDocument(note)?"":"disabled"}><i class="fas fa-book-reader"></i></button><button type="button" data-action="edit" title="Edit pin" aria-label="Edit pin"><i class="fas fa-cog"></i></button><button type="button" data-action="delete" title="Delete pin; keep journal" aria-label="Delete pin"><i class="fas fa-trash"></i></button></div>`).join("");
   const content=`<section class="pneuma-map-pins pneuma-pin-manager"><h3>${escape(scene.name)} — Scene pins (${scene.notes.size})</h3><div class="pin-options"><button type="button" data-action="place"><i class="fas fa-map-pin"></i> Place pin on map</button><button type="button" data-action="defaults"><i class="fas fa-cog"></i> Map POI Defaults</button></div><div class="pin-options pin-selection"><label><input type="checkbox" data-select-all> Select all</label><button type="button" data-action="bulk-style" disabled>Style selected (0)</button></div><div class="pin-list">${rows||"<p>No pins on this scene.</p>"}</div><p class="pin-error" role="alert"></p></section>`;
-  const dialog=new Dialog({title:"Scene Tools Map POI",content,buttons:{},render:html=>{
+  const dialog=new ScenePanel({title:"Scene Tools Map POI",content,render:html=>{
     const root=html[0]!,message=root.querySelector(".pin-error")!;
     const transfer=document.createElement('div');transfer.className='pin-options';
     transfer.innerHTML='<button type="button" data-action="transfer-pins"><i class="fas fa-file-arrow-up"></i> Import / Export</button>';
@@ -331,7 +344,7 @@ export async function openMapPins(scene:Scene,editing?:NoteDocument,position?:{x
           case "edit":note.sheet?.render(true);break;
           case "journal":note.entry?.sheet?.render(true,{pageId:note.pageId});break;
           case "pan":if(canvas.scene?.id===scene.id)await canvas.animatePan({x:note.x,y:note.y});break;
-          case "delete":if(await Dialog.confirm({title:"Delete map pin",content:"<p>Delete this pin? Its journal entry will be kept.</p>"})){await note.delete();await dialog.close();await openMapPins(scene);}break;
+          case "delete":if(await confirmDialog({window: {title: "Delete map pin"}, content: "<p>Delete this pin? Its journal entry will be kept.</p>", rejectClose: false, yes: {default: true}, no: {default: false}})){await note.delete();await dialog.close();await openMapPins(scene);}break;
         }
       })().catch(e=>{message.textContent=error(e);});
     }));
@@ -341,7 +354,7 @@ export async function openMapPins(scene:Scene,editing?:NoteDocument,position?:{x
 
 async function openPinCreation(scene:Scene,position:{x:number;y:number}):Promise<void> {
   if(!game.user?.isGM||!pinningEnabled(scene))return;
-  const existing=creationSheets.get(scene.id!);if(existing?.rendered){existing.bringToTop();return;}
+  const existing=creationSheets.get(scene.id!);if(existing?.rendered){existing.bringToFront();return;}
   const {journal,config}=await getPinTemplate();
   validateTemplate(journal,config);
   const defaults=getPinDefaults();
@@ -350,41 +363,40 @@ async function openPinCreation(scene:Scene,position:{x:number;y:number}):Promise
     flags:{[MODULE_ID]:{mapPin:{hover:defaults.hover,sections:config.sections,imagePageId:config.imagePageId,descriptionPageId:config.descriptionPageId,category:""}}}
   } as NoteDocument.CreateData,{parent:scene});
   creationTemplates.set(draft,journal);
-  class CreatePOIConfig extends NoteConfig {
-    override async close(options?:Application.CloseOptions):Promise<void>{await super.close(options);creationSheets.delete(scene.id!);}
-    override activateListeners(html:JQuery):void {
-      super.activateListeners(html);
-      renderPinConfig(this,html);
-    }
-    protected override async _updateObject(_event:Event,formData:NoteConfig.FormData):Promise<unknown> {
-      const data=formData as unknown as Record<string,unknown>;
+  const NoteSheet = (foundry.applications as unknown as {sheets: {NoteConfig: typeof PinNoteSheet}}).sheets.NoteConfig;
+  class CreatePOIConfig extends NoteSheet {
+    override get title() {return "Scene Tools Map POI - New Pin";}
+    protected override _onClose(options: object) {super._onClose(options);creationSheets.delete(scene.id!);}
+    protected override _onRender(context: object, options: object) {super._onRender(context, options);renderPinConfig(this, this.element);}
+    protected override async _processSubmitData(_event: SubmitEvent, _form: HTMLFormElement, submitted: Record<string,unknown>) {
+      const data = foundry.utils.flattenObject(submitted) as Record<string,unknown>;
       const prefix=`flags.${MODULE_ID}.mapPin`;
-      return createMapPin(scene,{name:String(data.text??""),icon:String(data["texture.src"]??""),category:String(data[`${prefix}.category`]??""),
+      await createMapPin(scene,{name:String(data.text??""),icon:String(data["texture.src"]??""),category:String(data[`${prefix}.category`]??""),
         x:Number(data.x),y:Number(data.y),size:Number(data.iconSize),tint:String(data["texture.tint"]??"#ffffff"),
         fontFamily:String(data.fontFamily??""),fontSize:Number(data.fontSize),textColor:String(data.textColor??""),textAnchor:Number(data.textAnchor),
         global:Boolean(data.global),hover:Boolean(data[`${prefix}.hover`]),sections:String(data[`${prefix}.sections`]??""),
         imageSrc:String(data[`${prefix}.imageSrc`]??""),elevation:Number(data.elevation??0),sort:Number(data.sort??0)});
     }
   }
-  const sheet=new CreatePOIConfig(draft,{title:"Scene Tools Map POI - New Pin",width:740});
+  const sheet=new CreatePOIConfig({document:draft,position:{width:740}});
   creationSheets.set(scene.id!,sheet);sheet.render(true);
 }
 
 async function openPinForm():Promise<void> {
   if(!game.user?.isGM)return;
   const key="defaults";
-  const existing=managers.get(key);if(existing?.rendered){existing.bringToTop();return;}
+  const existing=managers.get(key);if(existing?.rendered){existing.bringToFront();return;}
   const defaults=getPinDefaults();
   const {journal,config}=await getPinTemplate();
-  if(managers.get(key)?.rendered){managers.get(key)!.bringToTop();return;}
-  const content=await renderTemplate(`modules/${MODULE_ID}/templates/map-pins.hbs`,{
+  if(managers.get(key)?.rendered){managers.get(key)!.bringToFront();return;}
+  const content=await renderSceneTemplate(`modules/${MODULE_ID}/templates/map-pins.hbs`,{
     ...defaults,
     journalOptions:game.journal?.map(j=>option(j.id!,j.name,journal.id!)).join('')??'',
     fontOptions:Object.entries(typeof FontConfig!=="undefined"?FontConfig.getAvailableFontChoices():{Signika:"Signika"}).map(([id,label])=>option(id,label,defaults.fontFamily)).join(""),
     anchorOptions:["Center","Bottom","Top","Left","Right"].map((label,id)=>option(String(id),label,String(defaults.textAnchor))).join(""),
   });
   let currentForm:HTMLFormElement|undefined;
-  const dialog=new Dialog({title:"Scene Tools Map POI - Defaults",content,buttons:{},render:html=>{
+  const dialog=new ScenePanel({title:"Scene Tools Map POI - Defaults",content,render:html=>{
     const root=html[0]!,form=root.querySelector<HTMLFormElement>(".pin-create")!;
     currentForm=form;
     wholeCoordinates(form);
@@ -437,7 +449,7 @@ let placementInstalled=false;
 let placementOpening=false;
 export function installPinPlacement():void {
   if(placementInstalled)return;
-  libWrapper.register(MODULE_ID,"NotesLayer.prototype._onClickLeft",function(this:NotesLayer,wrapped:(...args:unknown[])=>unknown,event:{interactionData?:{origin?:{x:number;y:number}};getLocalPosition?:(stage:PIXI.Container)=>{x:number;y:number};stopPropagation?:()=>void}){
+  libWrapper.register(MODULE_ID,"foundry.canvas.layers.NotesLayer.prototype._onClickLeft",function(this:NotesLayer,wrapped:(...args:unknown[])=>unknown,event:{interactionData?:{origin?:{x:number;y:number}};getLocalPosition?:(stage:PIXI.Container)=>{x:number;y:number};stopPropagation?:()=>void}){
     const scene=canvas.scene;
     const nativeCreate=game.activeTool==="journal";
     const armed=placementSceneId===scene?.id;
@@ -476,16 +488,17 @@ export function installPinPlacement():void {
 export function registerMapPins():void {
   registerPinJournal();
   Hooks.on('setup',()=>{
-    libWrapper.register(MODULE_ID,'NoteConfig.prototype._updateObject',async function(this:NoteConfig,wrapped:(event:Event,data:Record<string,unknown>)=>Promise<unknown>,event:Event,data:Record<string,unknown>){
-      const note=this.object,path=`flags.${MODULE_ID}.mapPin.imageSrc`;
-      if(!game.user?.isGM||!pinningEnabled(note.parent)||!managedPinPage(note)||!(path in data))return wrapped(event,data);
+    libWrapper.register(MODULE_ID,'foundry.applications.sheets.NoteConfig.prototype._processSubmitData',async function(this:PinNoteSheet,wrapped:(event:SubmitEvent,form:HTMLFormElement,data:object,options:object)=>Promise<void>,event:SubmitEvent,form:HTMLFormElement,submitted:Record<string,unknown>,options:object){
+      const note=this.document,path=`flags.${MODULE_ID}.mapPin.imageSrc`;
+      const data = foundry.utils.flattenObject(submitted) as Record<string,unknown>;
+      if(!game.user?.isGM||!pinningEnabled(note.parent)||!managedPinPage(note)||!(path in data))return wrapped(event,form,submitted,options);
       const src=data[path];if(typeof src!=='string'||/^\s*(javascript|vbscript):/i.test(src))throw Error('Choose a valid POI image path.');
       const entryId=note.entryId,pageId=note.pageId;
       const imageChanged=src.trim()!==pinImagePath(note);
       const relinking=('entryId' in data&&data.entryId!==entryId)||('pageId' in data&&data.pageId!==pageId);
-      const changes={...data};delete changes[path];
-      if(pinInfo(note)?.imageSrc!==undefined)changes[`flags.${MODULE_ID}.mapPin.-=imageSrc`]=null;
-      const result=await wrapped(event,changes);
+      delete data[path];
+      if(pinInfo(note)?.imageSrc!==undefined)data[`flags.${MODULE_ID}.mapPin.-=imageSrc`]=null;
+      const result=await wrapped(event,form,foundry.utils.expandObject(data),options);
       if(imageChanged&&!relinking&&note.entryId===entryId&&note.pageId===pageId)await syncPinImage(note,src);
       return result;
     },'WRAPPER');
@@ -497,25 +510,29 @@ export function registerMapPins():void {
   game.settings!.registerMenu(MODULE_ID,"mapPinDefaultsMenu",{name:"Map POI Defaults",label:"Configure Map POI Defaults",hint:"Set pin appearance, visibility, journal template, and hover layout defaults.",icon:"fas fa-map-pin",type:PinDefaultsMenu,restricted:true});
   game.settings!.register(MODULE_ID,"pinDefaults",{name:"Map pin defaults",scope:"world",config:false,type:Object,default:DEFAULT_PIN});
   game.settings!.register(MODULE_ID,"pinTemplate",{name:"Map POI journal template",scope:"world",config:false,type:Object,default:EMPTY_TEMPLATE});
-  Hooks.on("renderSceneConfig",(app:SceneConfig,html:JQuery)=>{
-    if(!game.user?.isGM || html[0]?.querySelector(".pneuma-scene-pinning"))return;
+  Hooks.on("renderSceneConfig",(app:{document:Scene},html:HTMLElement)=>{
+    if(!game.user?.isGM || html.querySelector(".pneuma-scene-pinning"))return;
     // Navigation links also carry data-tab="basic"; only insert into the content panel.
-    const target=html[0]?.querySelector<HTMLElement>('.tab[data-tab="basic"]');
+    const target=html.querySelector<HTMLElement>('.tab[data-tab="basic"]');
     if(!target)return;
     const group=document.createElement("div");group.className="form-group pneuma-scene-pinning";
-    group.innerHTML=`<label>Scene Tools Map POI</label><div class="form-fields"><input type="checkbox" name="flags.${MODULE_ID}.mapPinning" ${pinningEnabled(app.object)?"checked":""}></div><p class="notes">Enable the city icon picker, template journals, and hover previews for this scene.</p>`;
+    group.innerHTML=`<label>Scene Tools Map POI</label><div class="form-fields"><input type="checkbox" name="flags.${MODULE_ID}.mapPinning" ${pinningEnabled(app.document)?"checked":""}></div><p class="notes">Enable the city icon picker, template journals, and hover previews for this scene.</p>`;
     target.append(group);
   });
-  Hooks.on("getSceneControlButtons",(controls:{name:string;tools:SceneControlTool[]}[])=>{
-    if(!game.user?.isGM||!pinningEnabled(canvas.scene))return;
-    const notes=controls.find(c=>c.name==="notes");
-    if(notes&&!notes.tools.some(tool=>tool.name==="pneuma-map-pins")) notes.tools.push({name:"pneuma-map-pins",title:"Scene Tools Map POI",icon:"fas fa-map-location-dot",button:true,onClick:()=>{
-      placementSceneId=undefined;
-      const scene=canvas.scene;if(scene)void openMapPins(scene).catch(e=>ui.notifications?.error(error(e)));
-    }});
+  Hooks.on("getSceneControlButtons", (controls: SceneTools) => {
+    if (!pinningEnabled(canvas.scene)) return;
+    addSceneButton(controls, "notes", "pneuma-map-pins", "Scene Tools Map POI", "fas fa-map-location-dot", () => {
+      placementSceneId = undefined;
+      const scene = canvas.scene;
+      if (scene) void openMapPins(scene).catch(e => ui.notifications?.error(error(e)));
+    });
   });
-  Hooks.on("getSceneDirectoryEntryContext",(_html:JQuery,options:{name:string;icon:string;condition:(li:JQuery)=>boolean;callback:(li:JQuery)=>void}[])=>{
-    options.push({name:"Scene Tools Map POI",icon:'<i class="fas fa-map-pin"></i>',condition:li=>Boolean(game.user?.isGM&&pinningEnabled(game.scenes?.find(s=>s.id===li.data("documentId")))),callback:li=>{const scene=game.scenes?.find(s=>s.id===li.data("documentId"));if(scene)void openMapPins(scene).catch(e=>ui.notifications?.error(error(e)));}});
+  Hooks.on("getSceneContextOptions",(_directory:unknown,options:{name:string;icon:string;condition:(row:HTMLElement)=>boolean;callback:(row:HTMLElement)=>void}[])=>{
+    const sceneFor=(row:HTMLElement)=>game.scenes?.get(row.dataset.entryId ?? "", {invalid:false});
+    options.push({name:"Scene Tools Map POI",icon:'<i class="fas fa-map-pin"></i>',
+      condition:row=>Boolean(game.user?.isGM && pinningEnabled(sceneFor(row))),
+      callback:row=>{const scene=sceneFor(row);if(game.user?.isGM && scene && pinningEnabled(scene))void openMapPins(scene).catch(e=>ui.notifications?.error(error(e)));}
+    });
   });
   Hooks.on("renderNoteConfig",renderPinConfig);
   Hooks.on("updateJournalEntryPage",(page:JournalEntryPage)=>{
@@ -524,7 +541,7 @@ export function registerMapPins():void {
       refresh(page);
     }
   });
-  Hooks.on("closeNoteConfig",(app:NoteConfig)=>{if(app.form)hoverFieldRefreshers.delete(app.form);});
+  Hooks.on("closeNoteConfig",(app:PinNoteSheet)=>{if(app.form)hoverFieldRefreshers.delete(app.form);});
   Hooks.on("preCreateNote",(note:NoteDocument,_data:unknown,options?:{sceneToolsPinImport?:boolean})=>{
     if(!pinningEnabled(note.parent))return;
     // Configured pins already carry their form choices; direct native creation needs defaults.
@@ -535,7 +552,7 @@ export function registerMapPins():void {
     if(!pinningEnabled(note.parent))return;
     for(const key of ["x","y"] as const)if(typeof change[key]==="number"&&Number.isFinite(change[key]))change[key]=Math.round(change[key]);
   });
-  Hooks.on("updateScene",(scene:Scene,changes:object)=>{if(!pinningChanged(changes))return;if(canvas.scene?.id===scene.id)ui.controls?.initialize();if(!pinningEnabled(scene)){if(placementSceneId===scene.id)placementSceneId=undefined;void managers.get(scene.id!)?.close();void creationSheets.get(scene.id!)?.close();}});
+  Hooks.on("updateScene",(scene:Scene,changes:object)=>{if(!pinningChanged(changes))return;if(canvas.scene?.id===scene.id)(ui.controls as unknown as {render(options: {reset: boolean}): unknown} | undefined)?.render({reset: true});if(!pinningEnabled(scene)){if(placementSceneId===scene.id)placementSceneId=undefined;void managers.get(scene.id!)?.close();void creationSheets.get(scene.id!)?.close();}});
   Hooks.on("deleteScene",(scene:Scene)=>{if(placementSceneId===scene.id)placementSceneId=undefined;void managers.get(scene.id!)?.close();void creationSheets.get(scene.id!)?.close();});
   registerPinHover();
 }

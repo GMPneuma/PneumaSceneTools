@@ -132,9 +132,10 @@ const choice = <T extends string>(v: unknown, list: readonly T[]): T => {
   if (!list.includes(v as T))
     throw Error("Invalid option."); return v as T;
 };
-const strings = (v: unknown, field = "links"): string[] => {
-  if (!Array.isArray(v) || v.length > 100)
-    throw Error(`Invalid ${field}: expected a list of at most 100 entries.`); return [...new Set(v.map(x => str(x, 100)))];
+const strings = (v: unknown, field = "links", limit = 100): string[] => {
+  if (!Array.isArray(v)) throw Error(`Invalid ${field}: expected a list.`);
+  if (v.length > limit) throw Error(`Invalid ${field}: expected a list of at most ${limit} entries.`);
+  return [...new Set(v.map(x => str(x, 100)))];
 };
 export function blankAction(): ActionOf<"notice">;
 export function blankAction<K extends ActionKind>(kind: K): ActionOf<K>;
@@ -219,7 +220,7 @@ export function validateTrap(input: unknown): TrapConfig {
     check: str(t.check, 120), dv: num(t.dv, 0), spotDV: num(t.spotDV, 0), disarmSkill: COUNTER_SKILL, disarmDV: num(t.disarmDV, 0),
     disarmSeconds: num(t.disarmSeconds, 0), actions: t.actions.map(validateAction), deviceId: str(t.deviceId, 100),
     anchor: {x: num(anchor.x), y: num(anchor.y)}, apType: str(t.apType, 100), apId: str(t.apId, 100),
-    moveProgress: {}, detected: strings(t.detected, "detected targets"), engaged: strings(t.engaged, "engaged targets"), deviceTemplate: validateDevice(t.deviceTemplate)
+    moveProgress: {}, detected: strings(t.detected, "detected targets", Infinity), engaged: strings(t.engaged, "engaged targets"), deviceTemplate: validateDevice(t.deviceTemplate)
   };
   if (result.minElevation > result.maxElevation)
     throw Error("Check name and elevation bounds.");

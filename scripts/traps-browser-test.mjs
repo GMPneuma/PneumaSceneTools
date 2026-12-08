@@ -1,3 +1,4 @@
+import {prepareWindowPage} from './v13-window-fixture.mjs';
 import Handlebars from "handlebars";
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
@@ -9,6 +10,7 @@ await readFile(resolve(combatToolsDist,'scripts/status-catalog.js'));
 const browser=await chromium.launch({headless:true,channel:process.env.PNEUMA_BROWSER_CHANNEL});
 try{
  const page=await browser.newPage({viewport:{width:1700,height:1100}}),errors=[];
+  await prepareWindowPage(page);
  page.on('pageerror',e=>errors.push(e.message));
  await page.route('https://traps.test/**',async route=>{
    const p=new URL(route.request().url()).pathname;
@@ -34,13 +36,19 @@ try{
    class Collection extends Array{get(id){return this.find(v=>v.id===id)}has(id){return !!this.get(id)}delete(id){const i=this.findIndex(v=>v.id===id);if(i>=0)this.splice(i,1)}}
    const path=(o,p)=>p.split('.').reduce((v,k)=>v?.[k],o);
    const apply=(o,changes)=>{for(const [k,v]of Object.entries(changes)){const keys=k.split('.');let p=o;for(const key of keys.slice(0,-1))p=p[key]??={};const last=keys.at(-1);if(last.startsWith('-='))delete p[last.slice(2)];else p[last]=structuredClone(v)}};
+   window.FilePicker=class{constructor(options){this.options=options}browse(){this.options.callback('custom/hazard.webp')}};
    window.foundry={utils:{getProperty:path,randomID:()=>crypto.randomUUID(),deepClone:v=>structuredClone(v)}};
-   window.game={system:{id:'cyberpunk-red-core'},modules:new Map([["pneuma-combattools",{active:true,api:{}}]]),user:{id:'gm',isGM:true},users:new Collection(),settings:{get:(_m,k)=>settings[k],set:async(_m,k,v)=>settings[k]=v},i18n:{localize:v=>v}};
+   window.game={system:{id:'cyberpunk-red-core'},modules:new Map([["pneuma-nettools",{active:true,api:{netArchScanner:{accessPointTypes:()=>[{id:"camera",label:"Camera"}],typeImage:()=>"/camera.svg",freshAP:type=>({accessPoint:true,type})}}}],["pneuma-combattools",{active:true,api:{}}]]),user:{id:'gm',isGM:true},users:new Collection(),settings:{get:(_m,k)=>settings[k],set:async(_m,k,v)=>settings[k]=v},i18n:{localize:v=>v}};
    window.CONST={REGION_VISIBILITY:{LAYER:0,GAMEMASTER:1,ALWAYS:2}};window.CONFIG={statusEffects:[{id:'prone',name:'Prone'}]};
    window.Hooks={callbacks:{},on(h,f){(this.callbacks[h]??=[]).push(f)},fire(h,...a){for(const f of this.callbacks[h]??[])f(...a)}};
    window.notices=[];window.ui={controls:{initialize:v=>window.lastControl=v},notifications:{info(){},error:message=>notices.push(message)}};
    function jq(nodes){const a=Array.from(nodes);a.find=s=>jq(a.flatMap(n=>[...n.querySelectorAll(s)]));a.on=(event,fn)=>{a.forEach(n=>n.addEventListener(event,fn));return a};a.append=n=>a.forEach(e=>e.append(n));return a}
    window.Dialog=class{constructor(data,options){this.data=data;this.options=options;dialogs.push(this)}get element(){return jq([this.el])}render(){this.el?.remove();this.el=document.createElement('section');this.el.className='app window-app dialog';this.el.style.width=(this.options.width??500)+'px';this.el.innerHTML=`<header class="window-header"><h4>${this.data.title}</h4></header><section class="window-content"><div class="dialog-content">${this.data.content}</div><div class="dialog-buttons"></div></section>`;document.body.append(this.el);this.data.render?.(jq([this.el]));return this}async close(){this.data.close?.();this.el?.remove()}setPosition(position){if(position.width){this.options.width=position.width;if(this.el)this.el.style.width=position.width+"px";}}static async confirm(){return true}static prompt(data){return new Promise((resolve,reject)=>{const modal=new this({title:data.title,content:data.content,render:html=>{const controls=document.createElement('footer');controls.innerHTML='<button type="button" data-picker-action="save">Save</button><button type="button" data-picker-action="cancel">Cancel</button>';html[0].append(controls);controls.querySelector('[data-picker-action=save]').addEventListener('click',()=>{try{resolve(data.callback(html));}catch(error){reject(error);}void modal.close();});controls.querySelector('[data-picker-action=cancel]').addEventListener('click',()=>{resolve(null);void modal.close();});}},{});modal.render();});}};
+   foundry.applications.api.DialogV2.prompt = function(options) {
+
+       return Dialog.prompt({title: options.window.title, content: options.content,
+         callback: ([element]) => options.ok.callback(null, null, {element})});
+   };
    window.FormDataExtended=class {
      constructor(form,{dtypes={}}={}){
        this.object={};
@@ -83,14 +91,14 @@ try{
    window.Actor={createDocuments:async data=>data.map(entry=>{
      const actor={...entry,system:entry.system??{derivedStats:{hp:{value:40,max:40}}},id:'actor'+(++seq),folder:game.folders.get(entry.folder),items:new Collection(...(entry.items??[]).map(i=>({...i,id:i._id}))),effects:new Collection(),toObject(){return structuredClone({...entry,system:this.system})},async update(changes){apply(this,changes);return this},async delete(){game.actors.delete(this.id)},async getTokenDocument(position){return {toObject:()=>({...position,actorId:this.id,name:this.name,width:position.width??1,height:position.height??1})}}};game.actors.push(actor);return actor;
    })};
-   scene.createEmbeddedDocuments=async(type,data)=>data.map(entry=>{if(type==='Region'){const created={...region,...entry,id:'hazard'+(++seq),flags:{},behaviors:new Collection()};created.uuid='Scene.scene.Region.'+created.id;scene.regions.push(created);window.region=created;return created;}const token={...entry,id:'token'+(++seq),actor:game.actors.get(entry.actorId),async update(changes,options){window.lastTokenUpdateOptions=options;apply(this,changes);return this},async delete(){scene.tokens.delete(this.id)}};token.uuid='Scene.scene.Token.'+token.id;scene.tokens.push(token);return token;});
-   const drone={id:'drone',name:'Separate drone',actor:{items:new Collection({id:'weapon',type:'weapon',name:'Custom gun'}),system:{derivedStats:{hp:{value:20,max:20}}}}};scene.tokens.push(drone);
+   scene.createEmbeddedDocuments=async(type,data)=>data.map(entry=>{if(type==='Region'){const created={...region,...entry,id:'hazard'+(++seq),flags:{},behaviors:new Collection()};created.uuid='Scene.scene.Region.'+created.id;scene.regions.push(created);window.region=created;return created;}const token={...entry,getCenterPoint(){return {x:this.x+(this.width??1)*50,y:this.y+(this.height??1)*50}},id:'token'+(++seq),actor:game.actors.get(entry.actorId),async update(changes,options){window.lastTokenUpdateOptions=options;apply(this,changes);return this},async delete(){scene.tokens.delete(this.id)}};token.uuid='Scene.scene.Token.'+token.id;scene.tokens.push(token);return token;});
+   const drone={getCenterPoint(){return {x:50,y:50}},id:'drone',name:'Separate drone',actor:{items:new Collection({id:'weapon',type:'weapon',name:'Custom gun'}),system:{derivedStats:{hp:{value:20,max:20}}}}};scene.tokens.push(drone);
    await Actor.createDocuments([{name:'Condition template',type:'mook',system:{derivedStats:{hp:{value:5,max:5}}}}]);
    await Actor.createDocuments([{name:'Turret template',type:'mook',folder:'hazardTemplates',items:[{_id:'weapon',type:'weapon',name:'Custom gun',system:{}}],system:{derivedStats:{hp:{value:15,max:15}}}}]);
    window.trapsUI=await import('/modules/pneuma-scenetools/scripts/traps/ui.js');trapsUI.registerTrapUI();trapsUI.openTraps();
  });
  await page.locator('[data-action=newHazard]').waitFor();
- assert.deepEqual(await page.evaluate(()=>{const controls=[{name:'token',tools:[]},{name:'regions',tools:[]}];Hooks.fire('getSceneControlButtons',controls);return controls.map(group=>group.tools.find(tool=>tool.name==='pneuma-traps').icon);}),['fas fa-triangle-exclamation','fas fa-triangle-exclamation']);
+ assert.deepEqual(await page.evaluate(()=>{const controls={tokens:{tools:{}},regions:{tools:{}}};Hooks.fire('getSceneControlButtons',controls);return Object.values(controls).map(group=>group.tools['pneuma-traps'].icon);}),['fas fa-triangle-exclamation','fas fa-triangle-exclamation']);
  assert.equal(await page.evaluate(()=>dialogs.findLast(d=>d.data.title==='Scene Tools - Hazards').options.width),280);
  assert.equal(await page.locator('.hazard-editor').isVisible(),false);
  assert.equal(await page.locator('.hazard-native-panel').count(),1);
@@ -151,7 +159,7 @@ try{
  assert.equal(await page.locator('[name=hazardActorTemplateId]').count(),0);
  assert.equal(await page.locator('[data-action=replaceActor]').count(),1);
  assert.equal(await page.locator('[data-action=tokenIcon]').isVisible(),true);
- await page.evaluate(()=>window.FilePicker=class{constructor(options){this.options=options}browse(){this.options.callback('custom/hazard.webp')}});
+
  await page.locator('[data-action=tokenIcon]').click();
  assert.equal(await page.locator('.hazard-token-icon img').getAttribute('src'),'custom/hazard.webp');
  await savePopup();await page.locator('[data-action=save]').click();
@@ -333,7 +341,7 @@ try{
  assert.equal(await page.locator('[data-action=region], [data-action=targetRegion], [data-action=createTriggerRegion], [data-action=createTargetRegion]').count(),0);
  const targetId='trap';
  // AP uses a native template, works without HP, and is only created explicitly.
- await page.evaluate(async()=>{const [a]=await Actor.createDocuments([{name:'Edited camera template',type:'container',flags:{[M]:{templateType:'camera'}},prototypeToken:{texture:{src:'custom-camera.webp'}},system:{}}]);a.getTokenDocument=async p=>({toObject:()=>({...a.prototypeToken,...p,actorId:a.id,name:p.name})});});
+ await page.evaluate(async()=>{const [a]=await Actor.createDocuments([{name:'Edited camera template',type:'container',flags:{'pneuma-nettools':{templateType:'camera'}},prototypeToken:{texture:{src:'custom-camera.webp'}},system:{}}]);a.getTokenDocument=async p=>({toObject:()=>({...a.prototypeToken,...p,actorId:a.id,name:p.name})});});
  await page.locator('[name=apType]').selectOption('camera');await savePopup();await page.locator('[data-action=save]').click();
  assert.equal(await page.locator('[data-action=createAP]').isEnabled(),true,JSON.stringify(await page.evaluate(()=>({draftType:document.querySelector('[name=apType]').value,config:scene.flags[M].hazards[hazardId],alert:document.querySelector('[role=alert]').textContent}))));
  await page.locator('[data-action=createAP]').click();await savePopup();await page.locator('[data-action=save]').click();
@@ -402,6 +410,28 @@ try{
  await page.locator('[data-action=replaceActor]').click();
  await page.waitForFunction(()=>document.querySelector('[name=hazardActorTemplateId]').options.length===1);
  assert.equal(await page.locator('[name=hazardActorTemplateId] option').textContent(),'Default hazard Actor');
+ await page.evaluate(async()=>{
+   const runtime=await import('/modules/pneuma-scenetools/scripts/traps/runtime.js');
+   let scrolled=0;
+   runtime.registerRuntime();
+   const root=document.createElement('li'),log=document.createElement('ol'),target=document.createElement('li');
+   log.className='chat-log';log.append(root,target);document.body.append(log);
+   target.dataset.messageId='effect';target.scrollIntoView=()=>scrolled++;
+   root.innerHTML='<div class="message-content"><button data-trap-action="skip"></button><button data-trap-message="effect"></button></div>';
+   const message={id:'scan',flags:{[M]:{trapActivation:{kind:'trap',revision:1}}},
+     getFlag:()=>({actorId:'runner',sceneId:scene.id,total:14})};
+   const render=()=>Hooks.fire('renderChatMessageHTML',message,root);
+   game.user.isGM=false;render();
+   if(!root.querySelector('[data-trap-action]').disabled)throw Error('Player card controls');
+   game.user.isGM=true;game.users.activeGM=game.user;render();render();
+   if(root.querySelector('[data-trap-action]').disabled)throw Error('GM card controls');
+   root.querySelector('[data-trap-message]').click();
+   if(scrolled!==1)throw Error('Native chat card clicks');
+   game.modules.get('pneuma-combattools').active=false;render();
+   const action=root.querySelector('[data-trap-action]');
+   if(!action.disabled||!action.title.includes('Combat Tools'))throw Error('Missing dependency controls');
+   log.remove();
+ });
  assert.deepEqual(errors,[]);
  console.log('Three hazard sections, effect list and selected properties, incomplete warnings, target toggle, templates and portable presets passed.');
 }finally{await browser.close()}

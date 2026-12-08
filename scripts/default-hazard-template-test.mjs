@@ -1,3 +1,4 @@
+import '../tests/window-environment.mjs';
 import assert from 'node:assert/strict';
 import {ensureDefaultHazardTemplate} from '../dist/scripts/traps/default-actor.js';
 const moduleId='pneuma-scenetools';

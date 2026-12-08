@@ -1,5 +1,7 @@
+import '../window-environment.mjs';
+import {prepareWindowPage} from '../../scripts/v13-window-fixture.mjs';
 import assert from "node:assert/strict";
-import { readFile, mkdir } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 
 const getProperty = (object, path) => path.split(".").reduce((value, key) => value?.[key], object);
 const setProperty = (object, path, value) => {
@@ -233,6 +235,7 @@ if (process.env.PNEUMA_PLAYWRIGHT_MODULE) {
       if(path==='/art.png'||path==='/chosen.png'||path==='/manual.png') return route.fulfill({contentType:'image/png',body:await readFile(new URL('../../src/assets/tokens/mook-01.png',import.meta.url))});
       return route.fulfill({contentType:'text/javascript',body:await readFile(new URL('../../dist'+path,import.meta.url))});
     });
+    await prepareWindowPage(page);
     await page.goto('https://mook.test/');
     await page.evaluate(async({content,strings})=>{
       window.FormApplication=class {};
@@ -267,8 +270,7 @@ if (process.env.PNEUMA_PLAYWRIGHT_MODULE) {
     await page.locator('[data-action="choose-artwork"]').click();assert.equal(await page.locator('.pneuma-mook-image-choices button').count(),2);await page.locator('.pneuma-mook-image-choices button').last().click();
     assert.equal(await page.locator('[data-artwork-preview] img').getAttribute('src'),'/chosen.png');
     assert.equal(await page.locator('[data-artwork-status]').textContent(),'');
-    await mkdir(new URL("../output/", import.meta.url), { recursive: true });
-    await page.screenshot({ path: new URL("../output/bullet-dodging-form.png", import.meta.url).pathname.replace(/^\/(\w:)/, "$1"), fullPage: true });
+    await page.screenshot({ path: "docs/bullet-dodging-form-preview.png", fullPage: true });
     await page.locator('[name="artworkCategory"]').selectOption('manual');
     await page.locator('[data-action="apply"]').click();assert.match(await page.evaluate(()=>warning),/Choose an image/);
     await page.locator('[data-action="choose-artwork"]').click();assert.equal(await page.evaluate(()=>manualPicker.type),'imagevideo');

@@ -1,3 +1,4 @@
+import {confirmDialog} from "./scene-dialog.js";
 import {canUndoModular, recordModularEdit, undoModularEdit} from './modular-undo.js';
 import {cellTile, expandModularScene, shrinkModularScene, modularLayout, modularOrigin, requireGM, rotateModularTile, removeModularTile} from "./modular-scenes.js";
 import type {Direction} from "./modular-model.js";
@@ -60,7 +61,7 @@ export function refreshModularCanvas() {
       button('Rotate 90° counterclockwise', '↶ 90°', () => void run(() => rotateModularTile(state.scene, state.column, state.row, -90))),
       button('Rotate 90° clockwise', '↷ 90°', () => void run(() => rotateModularTile(state.scene, state.column, state.row, 90))),
       button('Remove selected tile', 'Remove', () => void run(async () => {
-        if (await Dialog.confirm({title:'Remove tile?', content:'<p>Remove the selected tile? The space and source image are kept.</p>'})) await removeModularTile(state.scene, state.column, state.row);
+        if (await confirmDialog({window: {title: 'Remove tile?'}, content: '<p>Remove the selected tile? The space and source image are kept.</p>', rejectClose: false, yes: {default: true}, no: {default: false}})) await removeModularTile(state.scene, state.column, state.row);
       })));
     root.append(toolbar);
   }

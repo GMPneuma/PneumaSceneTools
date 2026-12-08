@@ -1,0 +1,111 @@
+.pvt-sound-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(105px,1fr)); gap:8px; }
+.pvt-sound-tile { aspect-ratio:1; width:100%; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px; padding:6px; line-height:1.2; overflow:hidden; }
+.pvt-sound-tile[hidden] { display:none; }
+.pvt-sound-art { position:relative; display:flex; align-items:center; justify-content:center; width:52%; height:52%; flex-shrink:0; }
+.pvt-sound-art img { width:100%; height:100%; object-fit:cover; border:0; }
+.pvt-sound-playing { display:none; position:absolute; inset:0; align-items:center; justify-content:center; gap:3px; background:#0009; border-radius:3px; pointer-events:none; }
+.playing .pvt-sound-playing { display:flex; }
+.pvt-sound-playing b { width:3px; height:65%; background:#5fe4ad; border-radius:2px; transform-origin:center; animation:pvt-sound-playing 700ms ease-in-out infinite alternate; }
+.pvt-sound-playing b:nth-child(2) { animation-delay:-350ms; }
+.pvt-sound-playing b:nth-child(3) { animation-delay:-150ms; }
+.pvt-sound-playing b:nth-child(4) { animation-delay:-500ms; }
+@keyframes pvt-sound-playing { from { transform:scaleY(.25); } to { transform:scaleY(1); } }
+@media (prefers-reduced-motion:reduce) { .pvt-sound-playing b { animation:none; } .pvt-sound-playing b:nth-child(even) { transform:scaleY(.5); } }
+.pvt-sound-tile i { font-size:28px; }
+.pvt-sound-tile span { overflow-wrap:anywhere; }
+/* The floating board follows the interface color scheme, independently of application windows. */
+#pvt-soundboard {
+  --soundboard-native-bg:var(--color-cool-5-75,rgba(12,14,18,.78));
+  --soundboard-native-border:var(--color-cool-4,#434653);
+  --soundboard-native-ink:var(--color-light-2,#eee);
+  --soundboard-native-hover-bg:var(--color-cool-5,#2a2b35);
+  --soundboard-native-hover-border:var(--color-cool-3,#656674);
+  --soundboard-native-hover-ink:var(--color-light-1,#fff);
+  --soundboard-bg:var(--pvt-ui-bg,var(--soundboard-native-bg));
+  --soundboard-field:var(--pvt-ui-field,var(--soundboard-native-bg));
+  --soundboard-ink:var(--pvt-ui-ink,var(--soundboard-native-ink));
+  --soundboard-border:var(--pvt-ui-border,var(--soundboard-native-border));
+  background:var(--soundboard-bg);
+  color:var(--soundboard-ink);
+  border:1px solid var(--soundboard-border);
+  border-radius:4px;
+  box-shadow:0 2px 8px #0006;
+}
+body:where(:has(#interface.theme-light)) #pvt-soundboard {
+  --soundboard-native-bg:rgba(255,255,255,.6);
+  --soundboard-native-border:rgba(255,255,255,.8);
+  --soundboard-native-ink:var(--color-dark-2,#222);
+  --soundboard-native-hover-bg:rgba(255,255,255,.85);
+  --soundboard-native-hover-border:rgba(255,255,255,.9);
+  --soundboard-native-hover-ink:var(--color-dark-1,#111);
+}
+html[data-cpr-theme-foundry] #pvt-soundboard {
+  --soundboard-native-bg:var(--cpr-background-window);
+  --soundboard-native-border:var(--cpr-background-chat-border);
+  --soundboard-native-ink:var(--cpr-text-normal);
+  --soundboard-native-hover-bg:var(--cpr-background-foundry-hover);
+  --soundboard-native-hover-border:var(--cpr-background-border);
+  --soundboard-native-hover-ink:var(--cpr-text-header);
+}
+html:not([data-pvt-canvas]) body:has(#interface.theme-light) #pvt-soundboard { color-scheme:light; }
+html:not([data-pvt-canvas]) body:has(#interface.theme-dark) #pvt-soundboard { color-scheme:dark; }
+html:not([data-pvt-canvas],[data-cpr-theme-foundry]) #pvt-soundboard .pvt-sound-tile {
+  --control-bg-color:var(--soundboard-native-bg);
+  --control-icon-color:var(--soundboard-native-ink);
+  --control-border-color:var(--soundboard-native-border);
+  --control-hover-bg-color:var(--soundboard-native-hover-bg);
+  --control-hover-icon-color:var(--soundboard-native-hover-ink);
+  --control-hover-border-color:var(--soundboard-native-hover-border);
+  --control-active-bg-color:var(--soundboard-native-hover-bg);
+  --control-active-icon-color:var(--soundboard-native-hover-ink);
+  --control-active-border-color:var(--color-warm-2);
+}
+#pvt-soundboard .window-header { background:transparent; color:inherit; border-bottom:1px solid var(--soundboard-border); }
+#pvt-soundboard .window-header :is(.window-title,.header-control) { color:inherit; }
+#pvt-soundboard .window-content { display:block; flex:1 1 0; min-width:0; min-height:0; overflow-y:auto; overflow-x:hidden; padding:5px; scrollbar-gutter:stable; background:transparent; color:inherit; }
+#pvt-soundboard .pvt-simple-soundboard { display:block; width:100%; height:auto; min-height:0; overflow:visible; }
+#pvt-soundboard input[type="search"] { width:100%; margin-bottom:5px; background:var(--soundboard-field); color:var(--soundboard-ink); border:1px solid var(--soundboard-border); }
+#pvt-soundboard input::placeholder { color:var(--pvt-ui-muted,var(--soundboard-ink)); opacity:.8; }
+#pvt-soundboard .directory-list, #pvt-soundboard .subdirectory { flex:none; height:auto; max-height:none; margin:0; padding:0; list-style:none; width:auto; min-width:0; max-width:100%; box-sizing:border-box; overflow:visible; }
+#pvt-soundboard .pvt-simple-soundboard, #pvt-soundboard .folder, #pvt-soundboard .folder-contents, #pvt-soundboard .pvt-sound-grid, #pvt-soundboard .pvt-sound-cell { min-width:0; max-width:100%; box-sizing:border-box; }
+#pvt-soundboard .folder { width:auto; margin:0 0 5px; padding:0; border:0; }
+#pvt-soundboard .folder-header { position:static; padding:2px 5px; border-radius:3px; background:var(--soundboard-field); color:inherit; text-shadow:none; cursor:pointer; align-items:center; }
+#pvt-soundboard .folder-header h3 { min-width:0; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; margin:0; border:0; font-size:12px; color:inherit; line-height:20px; }
+#pvt-soundboard .pvt-folder-chevron { flex:0 0 auto; font-size:10px; }
+#pvt-soundboard .collapsed > .folder-contents { display:none; }
+#pvt-soundboard .collapsed > .folder-header .pvt-folder-chevron { transform:rotate(-90deg); }
+#pvt-soundboard .folder-contents { width:auto; margin:0; padding:3px 0 0 3px; }
+#pvt-soundboard .pvt-playlist-name { padding:2px 4px; margin-bottom:2px; color:inherit; cursor:pointer; font-size:12px; line-height:1.3; overflow-wrap:anywhere; }
+#pvt-soundboard :is(.pvt-playlist-name,.folder-header):is(:hover,:focus-visible) { background:var(--pvt-ui-hover,var(--soundboard-native-hover-bg)); color:var(--pvt-ui-hover-ink,var(--soundboard-native-hover-ink)); }
+#pvt-soundboard .pvt-sound-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:3px; width:100%; margin:0 0 6px; padding:0; }
+#pvt-soundboard .pvt-sound-tile { display:flex; flex-direction:column; width:100%; height:auto; aspect-ratio:1; min-width:0; min-height:0; box-sizing:border-box; padding:2px; gap:2px; font-size:10px; border-radius:3px; }
+#pvt-soundboard .pvt-sound-tile i { font-size:14px; }
+#pvt-soundboard .pvt-sound-tile span { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+#pvt-soundboard .pvt-sound-tile:focus-visible { outline:2px solid var(--pvt-ui-accent-border,var(--control-active-border-color)); outline-offset:-2px; }
+#pvt-soundboard .pvt-sound-playing b { background:var(--control-active-icon-color,currentColor); }
+#pvt-soundboard .pvt-soundboard-empty { font-size:12px; color:inherit; }
+#pvt-soundboard [hidden] { display:none; }
+
+.currently-playing .st-playlist-progress {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  min-width: 0;
+  padding-block: 2px;
+}
+.currently-playing .st-playlist-progress input[type="range"] {
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+}
+.currently-playing .st-playlist-progress button {
+  width: auto;
+  min-width: 3em;
+  height: 1.5rem;
+  min-height: 0;
+  padding: 0 4px;
+  font-size: var(--font-size-12, 12px);
+  white-space: nowrap;
+}

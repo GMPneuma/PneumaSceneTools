@@ -1,3 +1,4 @@
+import './window-environment.mjs';
 import assert from 'node:assert/strict';
 import {test,beforeEach} from 'node:test';
 import {createMapPin,pinningEnabled,pinningChanged,ensurePinTemplate} from '../dist/scripts/map-pins-data.js';
@@ -38,7 +39,7 @@ test('hazard bookkeeping does not rebuild POI controls, but pin toggles still do
  globalThis.document={addEventListener(){}};
  const hooks=new Map();globalThis.Hooks={on(name,fn){const callbacks=hooks.get(name)??[];callbacks.push(fn);hooks.set(name,callbacks);}};
  game.settings.register=()=>{};game.settings.registerMenu=()=>{};
- globalThis.canvas={scene};let controls=0;globalThis.ui={controls:{initialize(){controls++;}}};
+ globalThis.canvas={scene};let controls=0;globalThis.ui={controls:{render(options){assert.deepEqual(options,{reset:true});controls++;}}};
  const {registerMapPins}=await import('../dist/scripts/map-pins.js');registerMapPins();
  const update=changes=>{for(const fn of hooks.get('updateScene')??[])fn(scene,changes);};
  for(let i=0;i<100;i++)update({[`flags.${ID}.hazards.trap.moveProgress.pc`]:i});

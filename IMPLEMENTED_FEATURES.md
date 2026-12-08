@@ -1,5 +1,23 @@
 # Implemented features
 
+## Foundry v13 scene workflows
+
+Quick Scene Importer accepts Scene exports through v13. Scene overrides, modular edits and MookMaker verify the requested values even when Foundry modifies the submitted update. Scanner and hazard chat cards bind their controls through the v13 HTML render hook. Managed POIs expose Pan to Note in journal pages and a GM action in the Scenes directory. Mook name tables use result descriptions. Hazard cameras recheck stationary targets when Foundry refreshes scene lighting, respect the global light's darkness threshold, and retain detection history for scenes with more than 100 targets.
+
+## Currently Playing (v13)
+
+The Playlists sidebar and its popout show playback position beneath each track in Currently Playing. A GM can seek with the slider or the 20-second skip buttons. A paused track stays paused when repositioned. Players see read-only progress. These controls work independently of the floating Soundboard and use the sidebar theme.
+
+## Soundboard (v13)
+
+Scene Tools owns the Soundboard window, playlist sidebar and token-control launchers, and Alt+Shift+S shortcut. GMs can include Soundboard Only playlists and assign sound images. Existing Visual Tools playlist selections, images, descriptions and client enable preferences carry over.
+
+The Playlists button and playlist configuration fields register during Foundry v13 initialization. The shortcut registers at setup, when Foundry makes saved keyboard bindings available. An empty board shows the search field and the steps for adding tracks.
+
+The Soundboard follows the Playlists sidebar’s folder, playlist, and track order. Each included playlist has a collapsible heading, including playlists at the top level. Tracks display three across as square buttons with artwork or a speaker icon above the name. The floating board uses the Canvas controls theme.
+
+**Search tracks** filters names and descriptions as you type and reveals matching folders and playlists. Clearing the search restores the folder and playlist expansion state. Playing or stopping a track keeps the current search.
+
 - Scene Tools editors and dialogs place Save and Apply in the bottom-right action area.
 
 - Map-pin scaling skips translation-only canvas pans and batches zoom-driven scene-pin updates once per animation frame. Note creation, refresh and scene pin-setting changes still update scaling. Live Foundry verification pending.
@@ -136,6 +154,7 @@
 - Access Point Types uses compact rows with shared column headings and current-icon previews. Previews update when typing an artwork path or selecting a file; unavailable artwork shows the generic icon.
 
 - MookMaker always shows Display Name and Token Disposition controls and always purges unused ammunition with unused gear. Removed the two settings and their conditional behavior; the separate weapon-ammunition retention setting remains supported.
+- With **Retain Weapon Ammunition** enabled, purge keeps loaded rounds and matching stock for carried and equipped weapons, regardless of attachment order.
 
 ## Hazards and hazard actors (local, unreleased)
 
@@ -229,9 +248,9 @@
 
 Imported the existing v0.93.4 functionality: versioned default character template, embedded equipment and skills, random token artwork, unlinked-template token tagging, native Token HUD control, identity/stats/HP/MOVE changes, Combat Number skill adjustments, secondary/tertiary skill settings, Role and armor changes, two weapon selections, Unchanged/REF 8/Reflex Co-Processor options with native item installation and rollback, gear/ammunition purge, and promotion to linked Actors. Preserved the compact form and skill classification settings. Runtime asset paths and module storage use `pneuma-scenetools`.
 
-## NetArch Scanner
+## Access Points
 
-Imported the existing v0.9.0 functionality and ported runtime source to TypeScript: six private AP templates, custom/disabled AP types and artwork, AP editor/HUD/double-click controls, native Scanner roll-card wrapper, GM discovery panel with original roll-card display, Netrunner ownership/selection and grid-aware radius filtering, individual/bulk private/public reveals, Hide All, accumulated runner recipients, per-AP names, configurable finite/looping pulses, stable Architecture colors and per-Scene unassigned colors, local above-fog artwork/optional vision circles, and cleanup on concealment or canvas teardown. Runtime asset paths, settings, flags, and libWrapper registrations use `pneuma-scenetools`.
+NET Tools owns the Access Point catalog, templates, placement, discovery, rendering, and Scanner rolls. Scene Tools hazards can link a NET Tools marker when the module is active.
 
 ## Modular Scene Creator
 
@@ -797,3 +816,17 @@ Queued camera movement checks are batched and retain each passenger target. Scan
 Settings search correction (v0.8.11, 2026-11-16): grouped native setting rows preserve their category on the immediate parent so Foundry v12 search keeps matching module categories visible. Labels, hints, menu buttons, nested groups, clear-search behavior and draft controls are covered by a browser regression using the native search method. Live Foundry validation remains pending.
 
 Settings-search layout follow-up (v0.8.12, 2026-11-16): hide empty group headings when native search filters out all descendant settings; nested groups with matches remain visible, and clearing the filter restores headings. Native category identifiers and draft controls are preserved. Browser regression reproduced the original empty groups and verifies the correction.
+
+## Scene compendium previews (v13)
+
+The client setting **Enable scene previews** shows scene artwork, dimensions and grid details on hover or keyboard focus. Clicking an entry name or thumbnail opens the background in a resizable native popout at 75% of the canvas dimensions.
+
+The v13 branch uses keyed scene controls for Modular Creator, Map POIs, Patrol, Access Points, and Hazards. MookMaker, Patrol, vehicle seats, and Access Points use the v13 Token HUD element. Live Foundry verification is pending.
+
+On foundry-v13, Scene Tools editors use ApplicationV2, Handlebars parts and native v13 file pickers. Confirmations, prompts and choice dialogs use DialogV2. The custom POI sheet extends the v13 NoteConfig. Live world verification is pending.
+
+In Foundry v13, hazard movement thresholds measure the traveled portions inside their Region and exclude teleport segments. Roaming patrols check footprint containment at token elevation. Scanner and hazard token centers use native token geometry, including hex shapes.
+
+Scene Tools token HUDs place Access Point, MookMaker, patrol and vehicle administration on the left. Vehicle Enter/Exit actions appear on the right for players and GMs.
+
+Access Point HUD buttons inherit Foundry and system control styling. The RED DV ruler is suppressed on Access Point HUDs, including when added asynchronously.

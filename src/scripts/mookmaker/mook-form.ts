@@ -1,3 +1,6 @@
+import {renderSceneTemplate} from "../scene-templates.js";
+import {NativeFilePicker} from "../file-picker.js";
+import {ScenePanel} from "../scene-window.js";
 import type {ArtworkCategory} from "../token-artwork.js";
 import {listCategoryArtwork, artworkPreview} from "../artwork-media.js";
 import {MODULE_ID} from "./constants.js";
@@ -22,11 +25,11 @@ export async function showMookMakerMenu(token: Token): Promise<void> {
     return;
   }
 
-  const dialog = new Dialog(
+  const dialog = new ScenePanel(
     {
       title: game.i18n!.format("PNEUMA_MOOK_MAKER.Menu.Title", { name: actorName }),
-      content: await renderTemplate(`modules/${MODULE_ID}/templates/mook-maker.hbs`, {...mookFormData(token, availableRoles), artworkCategories: categories.map((row, index) => ({name: row.name, index}))}),
-      buttons: {},
+      content: await renderSceneTemplate(`modules/${MODULE_ID}/templates/mook-maker.hbs`, {...mookFormData(token, availableRoles), artworkCategories: categories.map((row, index) => ({name: row.name, index}))}),
+
       render: (html) => {
       const root = html[0]!;
       let naming=false;
@@ -73,14 +76,14 @@ export async function showMookMakerMenu(token: Token): Promise<void> {
       choose.addEventListener('click', () => {
         const request = previewRequest;
         if (root.querySelector<HTMLSelectElement>('[name="artworkCategory"]')!.value === 'manual') {
-          new FilePicker({type: 'imagevideo', current: artwork ?? token.document.texture.src ?? '', displayMode: 'thumbs', callback: path => {
+          new NativeFilePicker({type: 'imagevideo', current: artwork ?? token.document.texture.src ?? '', displayMode: 'thumbs', callback: path => {
             if (request !== previewRequest) return;
             artwork = path;showArtwork(path);status.textContent = '';
           }}).render(true);
           return;
         }
         if (!images.length) return;
-        const picker = new Dialog({title: 'Choose category image', content: '<div class="pneuma-mook-image-choices"></div>', buttons: {}, render: html => {
+        const picker = new ScenePanel({title: 'Choose category image', content: '<div class="pneuma-mook-image-choices"></div>',  render: html => {
           const grid = (html as JQuery)[0]!.querySelector('.pneuma-mook-image-choices')!;
           for (const path of images) {
             const button = document.createElement('button');button.type = 'button';

@@ -1,3 +1,4 @@
+import {prepareWindowPage} from './v13-window-fixture.mjs';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {resolve} from 'node:path';
@@ -5,6 +6,7 @@ import {chromium} from 'playwright';
 const browser=await chromium.launch({headless:true,channel:process.env.PNEUMA_BROWSER_CHANNEL});
 try {
   const page=await browser.newPage({viewport:{width:1050,height:950}});
+  await prepareWindowPage(page);
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
   await page.route('https://pins.test/**',async route=>{
     const path=new URL(route.request().url()).pathname;
@@ -21,7 +23,7 @@ try {
   await page.evaluate(async()=>{
     const ID='pneuma-scenetools';
     class Collection extends Array {get(id){return this.find(x=>x.id===id)}has(id){return Boolean(this.get(id))}get contents(){return this}get size(){return this.length}}
-    window.foundry={utils:{getProperty:(obj,path)=>path.split('.').reduce((v,k)=>v?.[k],obj)}};
+    window.foundry={utils:{flattenObject:obj=>({...obj}),expandObject:obj=>({...obj}),getProperty:(obj,path)=>path.split('.').reduce((v,k)=>v?.[k],obj)}};
     window.CONST={JOURNAL_ENTRY_PAGE_FORMATS:{HTML:1},DOCUMENT_OWNERSHIP_LEVELS:{NONE:0,OBSERVER:2,INHERIT:-1}};
     window.CONFIG={JournalEntry:{noteIcons:{Original:'original.svg'}}};
     const makePage=(id,type)=>({id,type,name:id==='image'?'Image':'Description',src:'',text:{content:'<h2>Description</h2><p>Public location</p><section class="secret"><h2>Factions</h2><p>Hidden faction</p></section><h2>Factions</h2><p>Public faction</p>'},allowed:true,testUserPermission(){return this.allowed},toObject(){return {_id:this.id,type:this.type,name:this.name,src:this.src,text:this.text,sort:1,ownership:{default:3}}}});
@@ -38,9 +40,9 @@ try {
       static async confirm(){return false}
     };
     window.scene={id:'scene',name:'Night City',width:2000,height:1500,flags:{[ID]:{mapPinning:true}},notes:new Collection(),async createEmbeddedDocuments(){throw Error('Simulated pin write failure')}};
-    game.scenes.push(scene);
+    game.scenes.push(scene);game.scenes.get=id=>game.scenes.find(entry=>entry.id===id);
     window.canvas={scene,stage:{pivot:{x:800,y:600}},notes:{activate(){}},animatePan:async()=>{}};
-    window.ui={controls:{initialize(){}},notifications:{error:console.error,info(){}}};
+    window.ui={controls:{render(){}},notifications:{error:console.error,info(){}}};
     window.Folder={async create(data){const folder={...data,id:'folder-'+game.folders.length,folder:game.folders.get(data.folder)};game.folders.push(folder);return folder}};
     window.copied=0;window.deleted=0;
     window.JournalEntry={async create(data){copied++;const journal={...data,id:'copy',pages:new Collection(),async createEmbeddedDocuments(type,rows){const pages=rows.map((p,i)=>({...p,id:'copy-'+i}));this.pages.push(...pages);return pages;},async deleteEmbeddedDocuments(type,ids){deleted++;this.pages.splice(0,this.pages.length);}};game.journal.push(journal);return journal;}};
@@ -54,35 +56,33 @@ try {
       updateSource(data){for(const [path,value] of Object.entries(data)){const keys=path.split('.');let obj=this;for(const key of keys.slice(0,-1))obj=obj[key]??={};obj[keys.at(-1)]=value;}}
     };
     window.NoteConfig=class {
-      constructor(object,options){this.object=object;this.options=options;this.position={width:options.width};this.data={title:options.title};(window.dialogs??=[]).push(this);}
+      _onClose(){} _onRender(){}
+      constructor(options){this.document=options.document;this.options=options.position;this.position=options.position;this.data={title:this.title};(window.dialogs??=[]).push(this);}
       render(){
         this.el=document.createElement('section');this.el.className='dialog';this.el.style.width=this.options.width+'px';
-        const n=this.object;
-        this.el.innerHTML=`<form class="native-create"><div class="form-group"><label>Journal Entry</label><select name="entryId"><option value="${n.entryId}">${n.entry.name}</option></select></div><div class="form-group"><label>Page</label><select name="pageId"><option value="${n.pageId}">Page</option></select></div><div class="form-group"><label>Icon</label><select name="icon.selected"><option value="">Custom</option></select><input name="icon.custom" value="${n.texture.src}"></div><div class="form-group"><label>Text label</label><input name="text" value=""></div>`+
+        const n=this.document;
+        this.el.innerHTML=`<form class="native-create"><div data-application-part="body"><div class="form-group"><label>Journal Entry</label><select name="entryId"><option value="${n.entryId}">${n.entry.name}</option></select></div><div class="form-group"><label>Page</label><select name="pageId"><option value="${n.pageId}">Page</option></select></div><div class="form-group"><label>Icon</label><select name="icon.selected"><option value="">Custom</option></select><input name="icon.custom" value="${n.texture.src}"></div><div class="form-group"><label>Text label</label><input name="text" value=""></div>`+
           ['x','y','elevation','sort','iconSize','fontSize'].map(key=>`<div class="form-group"><label>${key}</label><input type="number" name="${key}" value="${n[key]}"></div>`).join('')+
-          `<input name="texture.tint" value="${n.texture.tint}"><select name="fontFamily"><option value="Signika">Signika</option></select><input name="textColor" value="${n.textColor}"><select name="textAnchor"><option value="1">Bottom</option><option value="2">Top</option></select><div class="form-group"><label>Globally Visible</label><input type="checkbox" name="global" checked></div><footer><button type="submit">Create</button></footer><p class="pin-error"></p></form>`;
-        document.body.append(this.el);this.rendered=true;this.form=this.el.querySelector('form');this.activateListeners([this.el]);return this;
+          `<input name="texture.tint" value="${n.texture.tint}"><select name="fontFamily"><option value="Signika">Signika</option></select><input name="textColor" value="${n.textColor}"><select name="textAnchor"><option value="1">Bottom</option><option value="2">Top</option></select><div class="form-group"><label>Globally Visible</label><input type="checkbox" name="global" checked></div></div><footer><button type="submit">Create</button></footer><p class="pin-error"></p></form>`;
+        document.body.append(this.el);this.rendered=true;this.form=this.el.querySelector('form');this.element=this.el;this.activateListeners();this._onRender({},{});return this;
       }
-      activateListeners(){this.form.addEventListener('submit',event=>{event.preventDefault();const data=Object.fromEntries(new FormData(this.form));for(const field of this.form.querySelectorAll('input[type="checkbox"]'))data[field.name]=field.checked;data['texture.src']=data['icon.selected']||data['icon.custom'];void this._updateObject(event,data).then(()=>this.close()).catch(error=>{this.form.querySelector('.pin-error').textContent=error.message;});});}
+      activateListeners(){this.form.addEventListener('submit',event=>{event.preventDefault();const data=Object.fromEntries(new FormData(this.form));for(const field of this.form.querySelectorAll('input[type="checkbox"]'))data[field.name]=field.checked;data['texture.src']=data['icon.selected']||data['icon.custom'];void this._processSubmitData(event,this.form,data,{}).then(()=>this.close()).catch(error=>{this.form.querySelector('.pin-error').textContent=error.message;});});}
       setPosition(){}
-      async close(){this.el.remove();this.rendered=false;}
+      async close(){this.el.remove();this.rendered=false;this._onClose({});}
     };
     window.pins=await import('/modules/pneuma-scenetools/scripts/map-pins.js');
     window.hover=await import('/modules/pneuma-scenetools/scripts/map-pins-hover.js');
     pins.registerMapPins();
     const {groupFeatureSettings}=await import('/modules/pneuma-scenetools/scripts/settings-layout.js');
-    const {groupRevealSettings}=await import('/modules/pneuma-scenetools/scripts/netarch/settings.js');
-    for(const scannerFirst of [false,true]){
+    {
       const settingsForm=document.createElement('form');
       settingsForm.innerHTML='<div class="form-group"><button data-key="pneuma-scenetools.mapPinDefaultsMenu">Map POI Defaults</button></div><div class="form-group"><button data-key="pneuma-scenetools.manageTypes">Types</button></div><div class="form-group"><button data-key="pneuma-scenetools.skillClassificationsMenu">Skills</button></div>'+['defaultGrid','defaultDarkness','defaultGlobalLight','confirmPurgeGear','retainWeaponAmmunition','revealStyle','visionRadius','scannerRadius','showRevealAll','autoPulse','pulseCount','pulseDuration','autoScanner'].map(key=>`<div class="form-group"><input name="pneuma-scenetools.${key}" value="vision"></div>`).join('')+'<div class="form-group" id="other-module"><input name="other.setting"></div>';
       const original=settingsForm.querySelector('[name="pneuma-scenetools.defaultGrid"]');
-      if(scannerFirst)groupRevealSettings(settingsForm);
       groupFeatureSettings(settingsForm);
-      if(!scannerFirst)groupRevealSettings(settingsForm);
       groupFeatureSettings(settingsForm);
       const groups=[...settingsForm.querySelectorAll('.pneuma-feature-settings')];
-      if(groups.map(g=>g.querySelector('legend').textContent).join('|')!=='Quick Scene Importer|Map POI|MookMaker|NetArch Scanner')throw Error('Wrong feature group order');
-      if(!groups[0].contains(original)||!groups[1].querySelector('[data-key$="mapPinDefaultsMenu"]')||!groups[2].querySelector('[data-key$="skillClassificationsMenu"]')||!groups[3].querySelector('[data-key$="manageTypes"]'))throw Error('Setting/menu outside its feature');
+      if(groups.map(g=>g.querySelector('legend').textContent).join('|')!=='Quick Scene Importer|Map POI|MookMaker')throw Error('Wrong feature group order');
+      if(!groups[0].contains(original)||!groups[1].querySelector('[data-key$="mapPinDefaultsMenu"]')||!groups[2].querySelector('[data-key$="skillClassificationsMenu"]'))throw Error('Setting/menu outside its feature');
       if(settingsForm.querySelector('.pneuma-ap-template-settings'))throw Error('Removed template restore control returned');
       if(settingsForm.querySelector('#other-module').closest('fieldset'))throw Error('Other module changed');
       if(new FormData(settingsForm).get('pneuma-scenetools.defaultGrid')!=='vision')throw Error('Form value lost');
@@ -91,8 +91,8 @@ try {
     config.innerHTML='<nav class="tabs"><a data-tab="basic">Basics</a><a data-tab="grid">Grid</a><a data-tab="lighting">Lighting</a><a data-tab="ambience">Ambience</a></nav><div class="tab" data-tab="basic"><input name="name" value="Night City"></div><div class="tab" data-tab="grid"></div><footer><button type="submit">Save</button></footer>';
     document.body.append(config);
     const nav=config.querySelector('nav'),originalNav=nav.innerHTML,originalHeight=nav.getBoundingClientRect().height;
-    Hooks.fire('renderSceneConfig',{object:scene},[config]);
-    Hooks.fire('renderSceneConfig',{object:scene},[config]);
+    Hooks.fire('renderSceneConfig',{document:scene},config);
+    Hooks.fire('renderSceneConfig',{document:scene},config);
     if(nav.innerHTML!==originalNav || nav.getBoundingClientRect().height!==originalHeight)throw Error('Scene navigation changed');
     if(config.querySelectorAll('.tab[data-tab="basic"] > .pneuma-scene-pinning').length!==1)throw Error('Setting not in Basics content or duplicated');
     const checkbox=config.querySelector('[name="flags.pneuma-scenetools.mapPinning"]');
@@ -101,16 +101,16 @@ try {
     if(new FormData(config).has(checkbox.name))throw Error('Unchecked checkbox still submitted');
     config.remove();
     const unknown=document.createElement('form');unknown.innerHTML='<nav><a data-tab="basic">Basics</a></nav>';
-    Hooks.fire('renderSceneConfig',{object:scene},[unknown]);
+    Hooks.fire('renderSceneConfig',{document:scene},unknown);
     if(unknown.querySelector('.pneuma-scene-pinning'))throw Error('Inserted into navigation when panel missing');
-    const controls=[{name:'notes',tools:[]}];scene.flags[ID].mapPinning=false;Hooks.fire('getSceneControlButtons',controls);
-    if(controls[0].tools.length)throw Error('Unmarked scene changed');
+    const controls={notes:{tools:{}}};scene.flags[ID].mapPinning=false;Hooks.fire('getSceneControlButtons',controls);
+    if(Object.keys(controls.notes.tools).length)throw Error('Unmarked scene changed');
     scene.flags[ID].mapPinning=true;Hooks.fire('getSceneControlButtons',controls);
-    if(controls[0].tools.length!==1)throw Error('Missing scoped control');
-    if(!controls[0].tools[0].button || !controls[0].tools[0].onClick)throw Error('Manager must be a dialog button');
+    if(Object.keys(controls.notes.tools).length!==1)throw Error('Missing scoped control');
+    if(!controls.notes.tools['pneuma-map-pins'].button || !controls.notes.tools['pneuma-map-pins'].onChange)throw Error('Manager must be a dialog button');
     if(Object.keys(CONFIG.JournalEntry.noteIcons).length!==1)throw Error('Native icons changed');
     let placement,noteDoubleClick;
-    window.libWrapper={register(_module,path,callback){if(path==='NotesLayer.prototype._onClickLeft')placement=callback;else if(path==='Note.prototype._onClickLeft2')noteDoubleClick=callback;else throw Error('Wrong placement target');}};
+    window.libWrapper={register(_module,path,callback){if(path==='foundry.canvas.layers.NotesLayer.prototype._onClickLeft')placement=callback;else if(path==='Note.prototype._onClickLeft2')noteDoubleClick=callback;else throw Error('Wrong placement target');}};
     pins.installPinPlacement();
     let nativeCalls=0;
     const native=()=>nativeCalls++;
@@ -152,7 +152,12 @@ try {
     if(edits!==1||nativeCalls!==3)throw Error('Double-click override changed unmarked-scene behavior');
     nativeCalls=2;canvas.notes.placeables=[];game.activeTool='select';
 
-    await pins.openMapPins(scene);
+    const menu=[],row=document.createElement('li');row.dataset.entryId=scene.id;
+    Hooks.fire('getSceneContextOptions',{},menu);
+    const poi=menu.find(item=>item.name==='Scene Tools Map POI');
+    if(!poi?.condition(row))throw Error('Missing scene POI context action');
+    game.user.isGM=false;if(poi.condition(row))throw Error('Player sees scene POI action');game.user.isGM=true;
+    poi.callback(row);await new Promise(resolve=>setTimeout(resolve,0));
     if(!document.querySelector('[data-action="place"]')||document.querySelector('[name="x"]'))throw Error('Manager must show defaults instead of creation');
     document.querySelector('[data-action="place"]').click();await new Promise(resolve=>setTimeout(resolve,0));
     await placement(native,{interactionData:{origin:{x:123.5,y:456.25}}});
@@ -354,13 +359,13 @@ try {
       }
     });
     window.noteForm=document.createElement('form');noteForm.className='dialog';
-    noteForm.innerHTML='<div class="form-group"><label>Journal</label><select name="entryId"><option value="template">Template</option><option value="">None</option></select></div><div class="form-group"><label>Page</label><select name="pageId"><option value="description">Description</option></select></div><div class="form-group"><label>Globally Visible</label><input type="checkbox" name="global" checked></div><div class="form-group"><label>Icon</label><select name="icon.selected"><option value="original.svg">Original</option><option value="">Custom</option></select></div><input name="icon.custom" value="" disabled><div class="form-group"><label>Text label</label><input name="text" value="Existing native pin"></div><div class="form-group"><label>X coordinate</label><input type="number" name="x" value="100"></div><div class="form-group"><label>Y coordinate</label><input type="number" name="y" value="200"></div><input name="iconSize" value="40"><color-picker name="texture.tint" value="#ffffff"></color-picker><select name="fontFamily"><option value="Signika">Signika</option></select><input name="fontSize" value="12"><color-picker name="textColor" value="#000000"></color-picker><select name="textAnchor"><option value="1">Bottom</option><option value="2">Top</option></select><button type="submit">Save native note</button>';
+    noteForm.innerHTML='<div data-application-part="body"><div class="form-group"><label>Journal</label><select name="entryId"><option value="template">Template</option><option value="">None</option></select></div><div class="form-group"><label>Page</label><select name="pageId"><option value="description">Description</option></select></div><div class="form-group"><label>Globally Visible</label><input type="checkbox" name="global" checked></div><div class="form-group"><label>Icon</label><select name="icon.selected"><option value="original.svg">Original</option><option value="">Custom</option></select></div><input name="icon.custom" value="" disabled><div class="form-group"><label>Text label</label><input name="text" value="Existing native pin"></div><div class="form-group"><label>X coordinate</label><input type="number" name="x" value="100"></div><div class="form-group"><label>Y coordinate</label><input type="number" name="y" value="200"></div><input name="iconSize" value="40"><color-picker name="texture.tint" value="#ffffff"></color-picker><select name="fontFamily"><option value="Signika">Signika</option></select><input name="fontSize" value="12"><color-picker name="textColor" value="#000000"></color-picker><select name="textAnchor"><option value="1">Bottom</option><option value="2">Top</option></select></div><button type="submit">Save native note</button>';
     document.body.append(noteForm);
     window.nativeNoteHTML=noteForm.innerHTML;
-    window.resizeCalls=[];window.noteApp={object:{id:'native',parent:scene,entry:template,texture:{src:'original.svg'},flags:{}},position:{width:400},setPosition(position){resizeCalls.push(position);}};
+    window.resizeCalls=[];window.noteApp={document:{id:'native',parent:scene,entry:template,texture:{src:'original.svg'},flags:{}},position:{width:400},setPosition(position){resizeCalls.push(position);}};
     window.nativeField=noteForm.querySelector('[name="text"]');
     window.nativeEvents=0;nativeField.addEventListener('change',()=>nativeEvents++);
-    Hooks.fire('renderNoteConfig',noteApp,[noteForm]);Hooks.fire('renderNoteConfig',noteApp,[noteForm]);
+    Hooks.fire('renderNoteConfig',noteApp,noteForm);Hooks.fire('renderNoteConfig',noteApp,noteForm);
     if(noteForm.querySelector('.pneuma-pin-tabs')||noteForm.querySelectorAll('.pneuma-pin-editor').length!==1)throw Error('Editor duplicated or still tabbed');
     if(noteForm.querySelector('[name="text"]')!==nativeField)throw Error('Native field replaced');
     if(!noteForm.querySelector('.pin-icon-config').contains(nativeField))throw Error('Text label not moved under Icon');
@@ -424,14 +429,14 @@ try {
   const submitBox=await actions.locator('button[type="submit"]').boundingBox();
   assert.ok(loadBox.y+loadBox.height<=applyBox.y);
   assert.ok(applyBox.x+applyBox.width<=submitBox.x);
-  assert.ok(Math.abs(submitBox.x+submitBox.width-(footerBox.x+footerBox.width))<2);
+  assert.ok(Math.abs(submitBox.x+submitBox.width-(footerBox.x+footerBox.width-parseFloat(await actions.evaluate(el=>getComputedStyle(el).paddingRight))))<2);
   await page.evaluate(()=>{
     window.appearanceWrites=[];
-    noteApp.object.update=async changes=>{
+    noteApp.document.update=async changes=>{
       appearanceWrites.push(changes);
       if(window.cancelAppearance)return;
       for(const [path,value] of Object.entries(changes)){
-        const parts=path.split('.');let target=noteApp.object;
+        const parts=path.split('.');let target=noteApp.document;
         for(const part of parts.slice(0,-1))target=target[part]??=( {} );
         target[parts.at(-1)]=value;
       }
@@ -442,13 +447,13 @@ try {
   await page.locator('[data-visual-field="iconSize"]').fill('80');
   await page.locator('[data-action="visual-apply"]').click();
   await page.locator('.pin-visual-status').filter({hasText:'Appearance applied.'}).waitFor();
-  assert.equal(await page.evaluate(()=>noteApp.object.iconSize),80);
+  assert.equal(await page.evaluate(()=>noteApp.document.iconSize),80);
   assert.deepEqual(await page.evaluate(()=>Object.keys(appearanceWrites[0]).sort()),['fontFamily','fontSize','iconSize','textAnchor','textColor','texture.tint'].sort());
   await page.evaluate(()=>window.cancelAppearance=true);
   await page.locator('[data-visual-field="iconSize"]').fill('96');
   await page.locator('[data-action="visual-apply"]').click();
   await page.locator('.pin-visual-status').filter({hasText:'did not save'}).waitFor();
-  assert.equal(await page.evaluate(()=>noteApp.object.iconSize),80);
+  assert.equal(await page.evaluate(()=>noteApp.document.iconSize),80);
   await page.locator('[data-action="visual-defaults"]').click();
   assert.equal(await page.locator('.pin-icon-folders').isVisible(),false);
   await page.locator('[data-action="choose-city-icon"]').click();
@@ -494,21 +499,23 @@ try {
     const entry=noteForm.querySelector('[name="entryId"]');entry.value='';entry.dispatchEvent(new Event('change'));
     if(noteForm.querySelector('[name="flags.pneuma-scenetools.mapPin.imagePageId"]').value!=='')throw Error('Stale mapping after journal change');
     const draftForm=document.createElement('form');draftForm.innerHTML=nativeNoteHTML;
-    const draft={...noteApp.object,id:null,updateSource(data){this.source=data}};
-    Hooks.fire('renderNoteConfig',{object:draft,position:{width:400},setPosition(){}},[draftForm]);
+    const draft={...noteApp.document,id:null,updateSource(data){this.source=data}};
+    Hooks.fire('renderNoteConfig',{document:draft,position:{width:400},setPosition(){}},draftForm);
     if(draftForm.querySelector('[name="fontSize"]').value!=='28'||draft.source.iconSize!==64)throw Error('Native new-pin editor did not inherit defaults');
     noteForm.remove();
-    const {addPinJournalButton}=await import('/modules/pneuma-scenetools/scripts/map-pin-journal.js');
     const journalPage={flags:{'pneuma-scenetools':{poi:true}},testUserPermission:()=>true};
     const journalRoot=document.createElement('section');journalRoot.className='journal-entry-page';journalRoot.innerHTML='<h2>Location</h2><div class="journal-page-content">Description</div>';
-    addPinJournalButton(journalPage,journalRoot);addPinJournalButton(journalPage,journalRoot.querySelector('.journal-page-content'));
+    const sheet=document.createElement('div');sheet.append(journalRoot);journalRoot.dataset.pageId='poi';
+    Hooks.fire('renderJournalEntrySheet',{document:{pages:new Map([['poi',journalPage]])}},sheet);
+    if(!journalRoot.querySelector('button'))throw Error('Missing pan action on initial journal render');
+    Hooks.fire('renderJournalEntryPageSheet',{document:journalPage},journalRoot.querySelector('.journal-page-content'));
     if(journalRoot.querySelectorAll('.pneuma-pin-journal-action').length!==1||!journalRoot.firstElementChild.classList.contains('pneuma-pin-journal-action'))throw Error('Journal pan button must appear once at the top');
     if(journalRoot.querySelector('button').textContent.trim()!=='Pan to Note')throw Error('Journal pan label mismatch');
 
     for(const gm of [true,false]){
       game.user.isGM=gm;scene.flags['pneuma-scenetools'].mapPinning=!gm;
       const form=document.createElement('form');form.innerHTML='<input name="text"><button type="submit">Save</button>';
-      Hooks.fire('renderNoteConfig',noteApp,[form]);if(form.querySelector('.pneuma-pin-editor'))throw Error('Editor leaked outside GM/enabled scene');
+      Hooks.fire('renderNoteConfig',noteApp,form);if(form.querySelector('.pneuma-pin-editor'))throw Error('Editor leaked outside GM/enabled scene');
     }
     game.user.isGM=true;scene.flags['pneuma-scenetools'].mapPinning=true;
     if(copied!==1)throw Error('Manager or native edits created a journal');
@@ -655,14 +662,14 @@ try {
     const ID='pneuma-scenetools',path=`flags.${ID}.mapPin.imageSrc`;
     const wrappers=new Map();libWrapper.register=(_id,name,fn)=>wrappers.set(name,fn);
     Hooks.events.get('setup')[0]();
-    const save=wrappers.get('NoteConfig.prototype._updateObject');
+    const save=wrappers.get('foundry.applications.sheets.NoteConfig.prototype._processSubmitData');
     if(!save)throw Error('Missing managed image editor');
     const make=(id,src)=>({id,uuid:`JournalEntry.j.JournalEntryPage.${id}`,type:'text',flags:{[ID]:{poi:true}},text:{content:`<h2>Description</h2><p>Location</p><section data-poi-image="true"><h2>Image</h2><img src="${src}"></section>`},async update(data){this.text=data.text;return this;}});
     const first=make('first','first.png'),second=make('second','destination.png');
     const note={parent:scene,entryId:'j',pageId:'first',entry:{pages:new Map([['first',first],['second',second]])},text:'Pin',flags:{[ID]:{mapPin:{imageSrc:'old.png'}}}};
-    await save.call({object:note},async(_event,data)=>{if(path in data)throw Error('Image path persisted in Note');note.pageId=data.pageId;},new Event('submit'),{pageId:'second',[path]:'old.png'});
+    await save.call({document:note},async(_event,_form,data)=>{if(path in data)throw Error('Image path persisted in Note');note.pageId=data.pageId;},new Event('submit'),null,{pageId:'second',[path]:'old.png'});
     if(!second.text.content.includes('destination.png')||second.text.content.includes('old.png'))throw Error('Relinking overwrote destination image');
-    await save.call({object:note},async()=>{},new Event('submit'),{[path]:'edited.png'});
+    await save.call({document:note},async()=>{},new Event('submit'),null,{[path]:'edited.png'});
     if(!second.text.content.includes('edited.png'))throw Error('Explicit image edit did not save');
     const {pinImagePath}=await import('/modules/pneuma-scenetools/scripts/map-pins-image.js');
     second.text.content=second.text.content.replace('edited.png','journal-edit.png');

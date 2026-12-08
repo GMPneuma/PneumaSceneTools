@@ -1,3 +1,4 @@
+import '../tests/window-environment.mjs';
 import assert from "node:assert/strict";
 import {gridSuggestions, gridSizeMarker, identifyImport, universalScene, resolveAsset, basename} from "../dist/scripts/scene-data.js";
 import {scanFolders} from "../dist/scripts/creator.js";

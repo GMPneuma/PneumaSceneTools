@@ -2,7 +2,7 @@
 
 **Scene Tools · Hazards** in Token/Region controls. Draw GM-only native Regions, configure native hazard actors/cameras/drones, confirm activations, link Scanner access points, and save world presets with file import/export. See the [Hazards guide](docs/traps.md) for setup, module boundaries and validation limits.
 
-Scene, Actor, and access point utilities for Cyberpunk RED on Foundry VTT v12. Includes Quick Scene Importer, Modular Scene Creator, Map POIs, Patrol, Vehicles, MookMaker, Access Points, and Hazards. Requires libWrapper for native Scanner and AP double-click integration.
+Scene Tools 2.x provides Scene and Actor utilities for Cyberpunk RED on Foundry VTT v13. Includes Quick Scene Importer, Modular Scene Creator, Map POIs, Patrol, Vehicles, MookMaker, and Hazards. Enable NETTools to attach Scanner access points to hazards.
 
 ## In-world folders
 
@@ -21,14 +21,15 @@ Foundry folders have a document type, so the Scenes, Actors, and Items directori
 
 ## Integrated tools
 
+- **Playback position** appears beneath each track in **Playlists → Currently Playing**. GMs can drag the bar or skip back or forward 20 seconds for everyone. Players can see progress, and the existing volume slider still controls volume.
+
+- **Soundboard** opens from the **Playlists** sidebar using **Scene Tools - Soundboard**. GMs can also open it under **Token Controls** or press **Alt+Shift+S** (default). To add tracks, edit a playlist, choose **Soundboard Only** as its playback mode, enable **Include in Scene Tools - Soundboard**, and save. Use **Search tracks** to filter by name or description. The client switch is under **Configure Settings → Pneuma's Scene Tools → Enable Soundboard**.
+
 - **Patrol**: GM Token Controls > Scene Tools - Patrol opens the compact scene controller with per-token Start/Stop/Edit and scene pause/resume that preserves individual stops. Loop, Back & Forth, or Random within a Region. Optional waypoint/path pauses and side tracks, distance preference, movement-time limits, wall avoidance, clear stopping footprints, movement speed and combat suspension. SceneTools vehicles use eight-direction moving turns, reversing maneuvers and collision-aware movement reservations. Runs on the active GM's viewed scene. [Usage and limits](docs/patrol.md). Live Foundry and multiplayer verification remain pending.
 
 - **MookMaker**: default character template and random token art; template-token tagging and native Token HUD control; editing identity, stats, HP, MOVE, Combat Number, skill groups, roles, armor, and weapons; fixed bullet-dodging choices; gear purge and Actor promotion. [Feature guide](docs/mookmaker/README.md).
-- **NetArch Scanner**: six container-based AP templates; editable/custom AP types; native Scanner roll-card integration; GM AP editor and discovery panel; private/public reveals, configurable finite/looping pulses, per-AP names, Architecture colors, optional local vision circles, native AP HUD and double-click controls. [Feature guide](docs/netarch/README.md).
+- **Hazard Access Points** use NETTools when enabled. The Scanner API is available through `game.modules.get("pneuma-nettools").api.netArchScanner`.
 
-These features are integrated from the local MookMaker v0.93.4 and NetArch Scanner v0.9.0 sources. Their original repositories remain unchanged. Enable SceneTools in place of the standalone modules. SceneTools stores new settings and document flags under `pneuma-scenetools`; existing standalone settings/flags and world folders are not automatically migrated or moved.
-
-The API is `game.modules.get("pneuma-scenetools").api`, with `openSceneCreator()` and `netArchScanner`. Version 0.2.0 removes the duplicate top-level Scanner aliases, folder API, and empty MookMaker API object. Existing Scanner macros should use `.api.netArchScanner`.
 
 ## Quick Scene Importer
 
@@ -65,11 +66,11 @@ Edit strict TypeScript under `src/scripts/`; use `.js` extensions for relative r
 
 `pnpm build` validates the manifest, checks types, cleans `dist/`, copies assets and documentation, compiles TypeScript, and validates output. Install the contents of `dist/` in Foundry's `Data/modules/pneuma-scenetools/` folder. Package those contents at the ZIP root as `pneuma-scenetools.zip`.
 
-Install using the [latest module manifest](https://github.com/GMPneuma/PneumaSceneTools/releases/latest/download/module.json). Release ZIPs contain the contents of `dist/` directly at the archive root. Build checks do not establish live Foundry compatibility.
+Published 2.x builds use the [Foundry v13 update feed](https://raw.githubusercontent.com/GMPneuma/PneumaSceneTools/foundry-v13-feed/module.json). Foundry v12 releases use the [v12 update feed](https://github.com/GMPneuma/PneumaSceneTools/releases/latest/download/module.json). Release ZIPs contain the contents of `dist/` directly at the archive root. Build checks do not establish live Foundry compatibility.
 
 Browser contract checks run in CI with `pnpm test:browser`. Locally, install Chromium with `pnpm exec playwright install chromium`, or set `PNEUMA_BROWSER_CHANNEL=msedge` to use installed Edge. FFmpeg is required for the generated WebM fixture. The fixtures render the actual Handlebars form template, share one form/document adapter, and test lexical-global startup, folders, real media decoding, batch submission, rejection, partial-save retry, and saved-document confirmation. They do not prove persistence in a live Foundry database. See [live verification](docs/live-verification.md).
 
-MookMaker uses one operation guard per token within each client. Template upgrades use version flags and recognize moved default templates. The form uses separate Handlebars markup, view data, typed input parsing, and native document actions. Feature loading and startup failures are isolated. Scanner refreshes are filtered and coalesced; panel rendering resolves only referenced documents.
+MookMaker uses one operation guard per token within each client. Template upgrades use version flags and recognize moved default templates. The form uses separate Handlebars markup, view data, typed input parsing, and native document actions. Feature loading and startup failures are isolated.
 
 Map POIs use one journal per Scene under SceneTools and one page per location, with default headings for Description, Factions, NPCs, Contacts, and Services. Pins open their own page, and a Pan to Note button appears at the top of linked journals. Configure the template and hover fields in Map POI Defaults. The POI manager provides editable JSON import/export for Notes and linked journals. [JSON format and import behavior](docs/map-pin-transfer.md).
 

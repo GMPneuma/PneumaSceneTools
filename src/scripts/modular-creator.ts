@@ -1,3 +1,9 @@
+import {viewPreference} from "./view-preference.js";
+import type {NativeSettingScope} from "./user-scope.js";
+import {NativeFilePicker} from "./file-picker.js";
+import {confirmDialog} from "./scene-dialog.js";
+import {SceneWindow} from "./scene-window.js";
+import {addSceneButton, type SceneTools} from "./scene-controls.js";
 import {tileThumbnail,loadTileThumbnail,clearTileThumbnails} from './modular-thumbnails.js';
 import {recordModularEdit} from './modular-undo.js';
 import {MODULE_ID} from "./settings.js";
@@ -9,20 +15,18 @@ import {ArtworkFolderPicker} from "./artwork-folder-picker.js";
 import {cellTile, createModularScene, createNamedModularScene, modularLayout, placeModularTile, requireGM} from "./modular-scenes.js";
 
 interface Collection {id: string; name: string; path: string; source: FilePicker.SourceType; bucket?: string}
-declare global {interface SettingConfig {"pneuma-scenetools.modularCollections": Collection[]}}
+declare global {interface SettingConfig {"pneuma-scenetools.modularPicker": PickerMemory; "pneuma-scenetools.modularCollections": Collection[]}}
 const collections = (): Collection[] => game.settings!.get(MODULE_ID, "modularCollections") ?? [];
 const imageFile = (path: string) => /\.(?:avif|gif|apng|jpe?g|png|svg|webp)(?:[?#].*)?$/i.test(path) || isVideo(path);
 const animatedFile = (path: string) => isVideo(path) || /\.(?:gif|apng)(?:[?#].*)?$/i.test(path);
 
 const modularImageSizes = new Map<string, {width:number; height:number} | null>();
 
-interface PickerMemory {collection: string; tab: 'static' | 'animated'; scroll: Record<string, number>}
-const preferenceKey = () => `pneuma-modular-picker:${game.world?.id ?? 'world'}:${game.user?.id ?? 'user'}`;
-function readMemory(): PickerMemory {
-  try {const value = JSON.parse(localStorage.getItem(preferenceKey()) ?? '{}');return {collection:String(value.collection ?? ''), tab:value.tab === 'animated' ? 'animated' : 'static', scroll:value.scroll ?? {}};} catch {return {collection:'', tab:'static', scroll:{}};}
-}
-export class ModularSceneCreator extends Application {
-  private memory = readMemory();
+type PickerMemory = {collection: string; tab: 'static' | 'animated'; scroll: Record<string, number>}
+const emptyPicker: PickerMemory = {collection:"", tab:"static", scroll:{}};
+export class ModularSceneCreator extends SceneWindow {
+  private memory = structuredClone(game.settings!.get(MODULE_ID, "modularPicker") ?? emptyPicker);
+  private readonly preference = viewPreference<PickerMemory>(value => game.settings!.set(MODULE_ID, "modularPicker", structuredClone(value)));
   private sizes = modularImageSizes;
   private scanning = false;
   private scanAbort = new AbortController();
@@ -30,7 +34,7 @@ export class ModularSceneCreator extends Application {
   private scrollKey() {return this.collectionId + ':' + this.mediaTab;}
   private saveMemory() {
     this.memory.collection = this.collectionId;this.memory.tab = this.mediaTab;
-    try {localStorage.setItem(preferenceKey(), JSON.stringify(this.memory));} catch { /* Session state still works when storage is unavailable. */ }
+    this.preference.update(this.memory);
   }
   private async scanSizes() {
     if (this.scanning || this.scanAbort.signal.aborted) return;
@@ -67,15 +71,10 @@ export class ModularSceneCreator extends Application {
   private gridSize = 100;
   private request = 0;
   private initialBrowse = true;
-  private drawing = false;
   private closed = false;
-  private redrawPending = false;
   private hooks: [string, number][] = [];
-  static override get defaultOptions(): Application.Options {
-    return {...super.defaultOptions, id: "pneuma-modular-creator", title: "Modular Scene Creator",
-      template: `modules/${MODULE_ID}/templates/modular-creator.hbs`, width: 680, height: 520, resizable: true,
-      classes: [...(super.defaultOptions.classes ?? []), "pneuma-modular-creator"]};
-  }
+  static override DEFAULT_OPTIONS: typeof foundry.applications.api.ApplicationV2.DEFAULT_OPTIONS = {id: "pneuma-modular-creator", classes: ["pneuma-modular-creator"], window: {title: "Modular Scene Creator", resizable: true}, position: {width: 680, height: 520}};
+  static override PARTS = {body: {template: `modules/${MODULE_ID}/templates/modular-creator.hbs`}};
   constructor() {
     super();
     this.gridSize = game.settings!.get(MODULE_ID, "defaultGrid");
@@ -96,24 +95,10 @@ export class ModularSceneCreator extends Application {
     this.hooks.push(['canvasReady', Hooks.on('canvasReady', () => {if (canvas.scene?.id !== this.sceneId) void this.close();})]);
     this.hooks.push(['pneumaModularTarget', Hooks.on('pneumaModularTarget', (scene: Scene, column: number, row: number) => {if (!this.busy && scene.id === this.sceneId && (column !== this.column || row !== this.row)) this.selectSpace(scene, column, row);})]);
   }
-  override render(force = false, options: Application.RenderOptions = {}) {
-    if (this.closed) return this;
-    if (this.drawing) {this.redrawPending = true;return this;}
-    return super.render(force, options);
-  }
-  protected override async _render(force = false, options: Application.RenderOptions = {}): Promise<void> {
+  protected override _onRender(context: object, options: object) {
+    super._onRender(context, options);
     if (this.closed) return;
-    if (this.drawing) {this.redrawPending = true;return;}
-    this.drawing = true;this.redrawPending = false;
-    try {await super._render(force, options);}
-    finally {
-      this.drawing = false;
-      if (this.redrawPending && this.rendered) {this.redrawPending = false;this.render(false);}
-    }
-    if (this.closed) {await super.close();return;}
     void this.scanSizes();
-    // Foundry drops render requests made while the first render is in progress.
-    // Start browsing only after that render, rather than in the constructor.
     if (this.initialBrowse && this.rendered) {
       this.initialBrowse = false;
       if (this.collectionId) void this.run(() => this.browse());
@@ -163,7 +148,7 @@ export class ModularSceneCreator extends Application {
   }
   /** Update compatibility in place; keep decoded thumbnails, preview and focus intact. */
   private updateSizeResults() {
-    const root=this.element[0];
+    const root=this.element;
     if(!root||!this.rendered||this.closed)return;
     const layout=modularLayout(this.scene),needsSize=!!layout&&!layout.awaitingFirstTile;
     const desiredScroll=this.memory.scroll[this.scrollKey()]??0;
@@ -189,8 +174,7 @@ export class ModularSceneCreator extends Application {
     const checking=needsSize&&this.files.some(path=>animatedFile(path)===(this.mediaTab==='animated')&&!this.sizes.has(path));
     if(status)status.textContent=checking?'Checking tile dimensions…':this.status;
   }
-  override activateListeners(html: JQuery) {
-    super.activateListeners(html);
+  protected override bindContent(html: JQuery) {
     const root = html[0]!;
     const grid = root.querySelector<HTMLElement>('.modular-images');
     if (grid) {
@@ -226,17 +210,17 @@ export class ModularSceneCreator extends Application {
     if (this.busy) return;
     this.busy = true;
     setModularCanvasBusy(true);
-    const fieldset = this.element[0]?.querySelector('fieldset');
+    const fieldset = this.element?.querySelector('fieldset');
     if (fieldset) fieldset.disabled = true;
     try {requireGM(); await action();}
     catch (error) {this.status = error instanceof Error ? error.message : String(error); ui.notifications?.error(this.status);}
     finally {
       this.busy = false;setModularCanvasBusy(false);refreshModularCanvas();
       // Unlock the existing DOM even if a concurrent Foundry render is skipped.
-      const current = this.element[0]?.querySelector('fieldset');
+      const current = this.element?.querySelector('fieldset');
       if (current) current.disabled = false;
       if (this.closeAfter) {this.closeAfter = false;await this.close();}
-      else {this.redrawPending = true;this.render(false);}
+      else {this.render(false);}
     }
   }
   private async browse() {
@@ -244,7 +228,7 @@ export class ModularSceneCreator extends Application {
     this.saveMemory();
     this.files = []; this.chosen = ""; this.preview = ""; this.search = "";
     if (!collection) return;
-    const result = await bounded(FilePicker.browse(collection.source, collection.path, {bucket: collection.bucket}), new AbortController().signal);
+    const result = await bounded(NativeFilePicker.browse(collection.source, collection.path, {bucket: collection.bucket}), new AbortController().signal);
     if (request !== this.request) return;
     this.files = result.files.filter(imageFile).sort((a, b) => basename(a).localeCompare(basename(b), undefined, {numeric: true}));
     this.status = this.files.length ? `${this.files.length} images. Select a tile below. Each collection uses the images directly inside its folder.` : "No supported images in this folder. Add its image subfolder as a collection.";
@@ -257,8 +241,7 @@ export class ModularSceneCreator extends Application {
     if (action === "add") {
       const picker = new ArtworkFolderPicker({type: "folder", callback: path => {
         void this.run(async () => {
-          const name = await Dialog.prompt({title: "Add Modular Collection", content: '<div class="form-group"><label>Collection name</label><input name="collectionName" type="text" maxlength="100" /></div>',
-            label: "Add Collection", callback: html => String(html.find("[name=collectionName]").val() ?? "").trim(), rejectClose: false});
+          const name = await foundry.applications.api.DialogV2.prompt({window: {title: "Add Modular Collection"}, content: '<div class="form-group"><label>Collection name</label><input name="collectionName" type="text" maxlength="100" /></div>', rejectClose: false, ok: {label: "Add Collection", callback: (_event, button) => String(button.form?.querySelector<HTMLInputElement>('[name=collectionName]')?.value ?? "").trim()}});
           if (!name) return;
           const current = collections();
           if (current.some(c => c.name.toLocaleLowerCase() === name.toLocaleLowerCase())) throw new Error("A collection already has that name.");
@@ -273,7 +256,7 @@ export class ModularSceneCreator extends Application {
     if (action === "refresh") {this.scanAbort.abort();this.scanAbort=new AbortController();this.scanning=false;await clearTileThumbnails(this.files);for(const path of this.files)this.sizes.delete(path);return this.browse();}
     if (action === "forget") {
       const collection = collections().find(c => c.id === this.collectionId);
-      if (!collection || !await Dialog.confirm({title: "Remove collection?", content: "<p>Remove this collection from the picker? Existing scene tiles and image files are kept.</p>"})) return;
+      if (!collection || !await confirmDialog({window: {title: "Remove collection?"}, content: "<p>Remove this collection from the picker? Existing scene tiles and image files are kept.</p>", rejectClose: false, yes: {default: true}, no: {default: false}})) return;
       await game.settings!.set(MODULE_ID, "modularCollections", collections().filter(c => c.id !== collection.id));
       this.collectionId = collections()[0]?.id ?? ""; return this.browse();
     }
@@ -299,14 +282,19 @@ export class ModularSceneCreator extends Application {
       startModularCanvas(scene, openCanvasPicker, this.column, this.row);this.status = 'Tile placed. Select another space on the canvas, or choose a tile to replace this one.';return;
     }
   }
-  override async close(options?: Application.CloseOptions) {
-    if (this.busy) {ui.notifications?.warn("Wait for the current modular scene operation to finish.");return;}
+  override async close(options?: {animate?: boolean}) {
+    if (this.busy) {ui.notifications?.warn("Wait for the current modular scene operation to finish.");return this;}
     this.closed = true;this.saveMemory();this.scanAbort.abort();
     this.request++;
     for (const [name, id] of this.hooks) Hooks.off(name, id);
     this.hooks = [];
-    await super.close(options);
-    if (creator === this) creator = undefined;
+    try {
+      await this.preference.flush();
+    } finally {
+      if (creator === this) creator = undefined;
+      await super.close(options);
+    }
+    return this;
   }
 }
 let creator: ModularSceneCreator | undefined;
@@ -316,7 +304,7 @@ export async function promptModularScene() {
   creating = true;
   try {
     requireGM();
-    const name = await Dialog.prompt({title:'Modular Scene Creator', content:`
+    const name = await foundry.applications.api.DialogV2.prompt({window: {title: 'Modular Scene Creator'}, content: `
       <div class="modular-new-layout">
         <section class="modular-new-intro">
           <h2>Build a modular scene</h2>
@@ -337,8 +325,7 @@ export async function promptModularScene() {
             <p>Use lower-resolution tiles and limit animated tiles to keep large maps responsive on slower devices.</p>
           </section>
         </aside>
-      </div>`,
-      label:'Create Scene', options:{id:"pneuma-new-modular",width:560}, callback:html => String(html.find('[name=sceneName]').val() ?? '').trim(), rejectClose:false});
+      </div>`, rejectClose: false, id: "pneuma-new-modular", position: {width: 560}, ok: {label: 'Create Scene', callback: (_event, button) => String(button.form?.querySelector<HTMLInputElement>('[name=sceneName]')?.value ?? "").trim()}});
     if (!name) return;
     const scene = await createNamedModularScene(name);
     await scene.view();startModularCanvas(scene, openCanvasPicker);
@@ -354,20 +341,20 @@ export function openModularSceneCreator() {
   void promptModularScene();
 }
 export function registerModularCreator() {
+  game.settings!.register(MODULE_ID, "modularPicker", {name:"Modular picker view", scope:"user" as NativeSettingScope, config:false, type:Object, default:emptyPicker});
   registerModularCanvas();
   game.settings!.register(MODULE_ID, "modularCollections", {scope: "world", config: false, type: Array, default: []});
-  Hooks.on("renderSceneDirectory", (_app: unknown, html: JQuery) => {
-    if (!game.user?.isGM || html[0]?.querySelector(".pneuma-modular-open")) return;
-    const root=html[0];const header=root&&sceneToolsRow(root);
+  Hooks.on("renderSceneDirectory", (_app: unknown, root: HTMLElement) => {
+    if (!game.user?.isGM || root.querySelector(".pneuma-modular-open")) return;
+    const header=sceneToolsRow(root);
     if (!header) return;
     const button = document.createElement("button");button.type = "button";button.className = "pneuma-modular-open";
     button.innerHTML = '<i class="fas fa-person-digging" aria-hidden="true"></i> Modular';
     button.title="Scene Tools - Modular Scene Creator";button.setAttribute("aria-label",button.title);
     button.addEventListener("click", () => void promptModularScene());header.append(button);
   });
-  Hooks.on("getSceneControlButtons", (controls: SceneControl[]) => {
-    if (!game.user?.isGM) return;
-    controls.find(control => control.name === "tiles")?.tools.push({name: "modular-scene", title: "Modular Scene Creator", icon: "fas fa-border-all", button: true, onClick: openModularSceneCreator});
+  Hooks.on("getSceneControlButtons", (controls: SceneTools) => {
+    addSceneButton(controls, "tiles", "modular-scene", "Modular Scene Creator", "fas fa-border-all", openModularSceneCreator);
   });
   return {openModularSceneCreator};
 }

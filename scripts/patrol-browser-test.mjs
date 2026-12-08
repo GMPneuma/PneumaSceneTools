@@ -1,3 +1,4 @@
+import {prepareWindowPage} from './v13-window-fixture.mjs';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {resolve} from 'node:path';
@@ -7,7 +8,8 @@ Handlebars.registerHelper('selectOptions',(options,{hash})=>new Handlebars.SafeS
 const template=Handlebars.compile(await readFile('dist/templates/patrol.hbs','utf8'));
 const browser=await chromium.launch({headless:true,...(process.env.PNEUMA_BROWSER_CHANNEL?{channel:process.env.PNEUMA_BROWSER_CHANNEL}:{})});
 try{
- const page=await browser.newPage({viewport:{width:1200,height:900}}),errors=[];page.on('pageerror',e=>errors.push(e.message));
+ const page=await browser.newPage({viewport:{width:1200,height:900}}),errors=[];
+  await prepareWindowPage(page);page.on('pageerror',e=>errors.push(e.message));
  await page.exposeFunction('renderPatrol',data=>template(data));
  await page.route('https://patrol.test/**',async route=>{
   const path=new URL(route.request().url()).pathname.slice(1);
@@ -108,7 +110,7 @@ try{
  assert.equal(await page.locator('[name=sideTracks]').isVisible(),true);
  await page.locator('[name=token]').selectOption('Waiter');assert.equal(await page.locator('[name=frontOffset]').inputValue(),'180');
  await page.evaluate(()=>Hooks.callAll('canvasTearDown'));assert.equal(await page.locator('.pneuma-patrol').count(),0);
- await page.evaluate(()=>{patrol.registerPatrolUI();const controls=[{name:'token',tools:[]}];Hooks.callAll('getSceneControlButtons',controls);globalThis.patrolTool=controls[0].tools.find(t=>t.name==='patrol');patrolTool.onClick();});
+ await page.evaluate(()=>{patrol.registerPatrolUI();const controls={tokens:{tools:{}}};Hooks.callAll('getSceneControlButtons',controls);globalThis.patrolTool=controls.tokens.tools.patrol;patrolTool.onChange();});
  assert.equal(await page.evaluate(()=>patrolTool.title),'Scene Tools - Patrol');
  assert.equal(await page.locator('.patrol-controller-row').count(),2);assert.equal(await page.locator('#pneuma-patrol-controller').evaluate(el=>getComputedStyle(el).backgroundColor),'rgba(12, 14, 18, 0.78)');
  assert.equal(await page.locator('[data-scene-toggle] .fa-play').count(),1);
@@ -182,7 +184,7 @@ try{
  }
  await page.evaluate(()=>{globalThis.confirmAnswer=false});
  await page.locator('[data-action=delete]').click();
- assert.deepEqual(await page.evaluate(()=>[confirmOptions.defaultYes,confirmOptions.content.includes('Guard'),!!canvas.scene.tokens.get('Guard').flags['pneuma-scenetools'].patrol]),[false,true,true]);
+ assert.deepEqual(await page.evaluate(()=>[confirmOptions.yes.default,confirmOptions.content.includes('Guard'),!!canvas.scene.tokens.get('Guard').flags['pneuma-scenetools'].patrol]),[false,true,true]);
  await page.evaluate(()=>{globalThis.confirmAnswer=true});
  await page.locator('[data-action=delete]').click();
  await page.waitForFunction(()=>!document.querySelector('[data-token-id=Guard]'));
@@ -190,16 +192,16 @@ try{
  assert.equal(await page.locator('[name=speed]').isDisabled(),true);
  await page.evaluate(async()=>{
    Hooks.callAll('canvasTearDown');
-   patrolTool.onClick();
+   patrolTool.onChange();
    latestDialog.setPosition({left:240,top:180});
-   await latestDialog.close();patrolTool.onClick();
+   await latestDialog.close();patrolTool.onChange();
    if(latestDialog.options.left!==240||latestDialog.options.top!==180)throw Error('Patrol position was not restored');
    const stored=JSON.parse(localStorage.getItem('pneuma-scenetools:patrol-position:world:gm'));
    if(stored.left!==240||stored.top!==180)throw Error('Patrol position was not persisted');
-   latestDialog.setPosition({left:9999,top:9999});await latestDialog.close();patrolTool.onClick();
+   latestDialog.setPosition({left:9999,top:9999});await latestDialog.close();patrolTool.onChange();
    if(latestDialog.options.left>innerWidth-240||latestDialog.options.top>innerHeight-40)throw Error('Restored widget is off screen');
    Hooks.callAll('canvasTearDown');
  });assert.equal(await page.locator('.patrol-controller').count(),0);
- await page.evaluate(async()=>{game.user.isGM=false;await patrol.openPatrols();patrolTool.onClick()});assert.equal(await page.locator('.pneuma-patrol').count(),0);
+ await page.evaluate(async()=>{game.user.isGM=false;await patrol.openPatrols();patrolTool.onChange()});assert.equal(await page.locator('.pneuma-patrol').count(),0);
  assert.deepEqual(errors,[]);console.log('Patrol browser fixture passed: modes, placement, order, save/start/stop, validation, draft isolation, GM restriction, teardown.');
 }finally{await browser.close();}

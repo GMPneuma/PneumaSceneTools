@@ -1,3 +1,4 @@
+import {confirmDialog} from "./scene-dialog.js";
 import {markModularMutation} from './modular-undo.js';
 import {MODULE_ID} from "./settings.js";
 import {ensureSceneToolsFolder} from "./world-folders.js";
@@ -73,7 +74,7 @@ export async function placeModularTile(scene: Scene, column: number, row: number
     layout = validateLayout({...layout, ...size});
     const changes = {...resizeContents(scene, scene.toObject() as Row, size.width, size.height), width:size.width, height:size.height, [`flags.${MODULE_ID}.${MODULAR_FLAG}`]:layout};
     markModularMutation(scene);
-    await scene.update(changes as Scene.UpdateData, {autoReposition:false});
+    await scene.update(structuredClone(changes) as Scene.UpdateData, {autoReposition:false});
     assertStoredChanges(scene, changes);
   }
   if (size.width !== layout.width || size.height !== layout.height) throw new Error(`This image is ${size.width} × ${size.height}. Choose an image matching this scene's ${layout.width} × ${layout.height} spaces.`);
@@ -87,7 +88,7 @@ export async function placeModularTile(scene: Scene, column: number, row: number
   assertStoredChanges(cellTile(scene, column, row), {...geometry, "texture.src": path});
   if (layout.awaitingFirstTile) {
     const changes = {[`flags.${MODULE_ID}.${MODULAR_FLAG}`]:{...layout, awaitingFirstTile:false}};
-    await scene.update(changes as Scene.UpdateData);
+    await scene.update(structuredClone(changes) as Scene.UpdateData);
     assertStoredChanges(scene, changes);
   }
 }
@@ -97,7 +98,7 @@ export async function rotateModularTile(scene: Scene, column: number, row: numbe
   if (delta !== 90 && delta !== -90) throw new Error("Rotation must be 90 degrees.");
   const geometry = tileGeometry(scene, layout, column, row, tile.rotation + delta);
   markModularMutation(scene);
-  await tile.update(geometry);
+  await tile.update(structuredClone(geometry));
   assertStoredChanges(tile, geometry);
 }
 export async function removeModularTile(scene: Scene, column: number, row: number) {
@@ -119,7 +120,7 @@ export async function expandModularScene(scene: Scene, direction: Direction) {
   const changes: Row = {...contents, width: layout.width * layout.columns, height: layout.height * layout.rows,
     [`flags.${MODULE_ID}.${MODULAR_FLAG}`]: layout};
   markModularMutation(scene);
-  await scene.update(changes as Scene.UpdateData, {autoReposition: false});
+  await scene.update(structuredClone(changes) as Scene.UpdateData, {autoReposition: false});
   assertStoredChanges(scene, changes);
 }
 export async function shrinkModularScene(scene: Scene, direction: Direction): Promise<boolean> {
@@ -127,8 +128,7 @@ export async function shrinkModularScene(scene: Scene, direction: Direction): Pr
   const {layout, dx, dy} = shrinkLayout(current, direction);
   const source = scene.toObject() as Row;
   const removed = tilesInRemovedEdge(source, current, direction, modularOrigin(scene));
-  if (removed.length && !await Dialog.confirm({title: "Shrink map?", defaultYes: false,
-    content: `<p>Remove the ${direction} ${direction === "north" || direction === "south" ? "row" : "column"}?</p><p><strong>This will delete ${removed.length} placed tile${removed.length === 1 ? "" : "s"} intersecting that edge.</strong> Source image files are kept.</p>`})) return false;
+  if (removed.length && !await confirmDialog({window: {title: "Shrink map?"}, content: `<p>Remove the ${direction} ${direction === "north" || direction === "south" ? "row" : "column"}?</p><p><strong>This will delete ${removed.length} placed tile${removed.length === 1 ? "" : "s"} intersecting that edge.</strong> Source image files are kept.</p>`, rejectClose: false, yes: {default: false}, no: {default: true}})) return false;
   checkedLayout(scene);
   if (JSON.stringify(scene.toObject()) !== JSON.stringify(source)) throw new Error("The scene changed while confirming. Check the edge and try again.");
   const ids = new Set(removed.map(tile => String(tile._id)));
@@ -146,7 +146,7 @@ export async function shrinkModularScene(scene: Scene, direction: Direction): Pr
 
     if (ids.size) await scene.deleteEmbeddedDocuments("Tile", [...ids]);
     if (scene.tiles.some(tile => ids.has(tile.id!))) throw new Error("Foundry did not delete all edge tiles.");
-    await scene.update(changes as Scene.UpdateData, {autoReposition: false});
+    await scene.update(structuredClone(changes) as Scene.UpdateData, {autoReposition: false});
     assertStoredChanges(scene, changes);
     return true;
   } catch (error) {
@@ -154,10 +154,10 @@ export async function shrinkModularScene(scene: Scene, direction: Direction): Pr
     // tiles and original coordinates if either operation fails or is cancelled.
     try {
       const missing = removed.filter(tile => !scene.tiles.some(existing => existing.id === tile._id));
-      if (missing.length) await scene.createEmbeddedDocuments("Tile", missing as TileDocument.CreateData[], {keepId: true});
+      if (missing.length) await scene.createEmbeddedDocuments("Tile", structuredClone(missing) as TileDocument.CreateData[], {keepId: true});
       const restore: Row = {...translateContents(source, 0, 0), width: source.width, height: source.height,
         [`flags.${MODULE_ID}.${MODULAR_FLAG}`]: current};
-      await scene.update(restore as Scene.UpdateData, {autoReposition: false});
+      await scene.update(structuredClone(restore) as Scene.UpdateData, {autoReposition: false});
       // Compare by ID: restored Tile order can differ from the original array.
       const {tiles, ...rest} = restore;
       assertStoredChanges(scene, rest);

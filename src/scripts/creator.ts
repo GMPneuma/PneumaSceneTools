@@ -1,3 +1,5 @@
+import {NativeFilePicker} from "./file-picker.js";
+import {SceneWindow} from "./scene-window.js";
 import {bounded} from "./io.js";
 import {MODULE_ID} from "./settings.js";
 import {basename, identifyImport, list, record, type ImportFile} from "./scene-data.js";
@@ -36,7 +38,7 @@ function restoreFields(root: HTMLElement, fields: ReturnType<typeof captureField
   }
 }
 
-export class SceneCreator extends FormApplication {
+export class SceneCreator extends SceneWindow {
   private selection: ReturnType<typeof planSelection>;
   private scenes: PreparedScene[] = [];
   private busy = false;
@@ -52,23 +54,20 @@ export class SceneCreator extends FormApplication {
   private folderLoading = false;
   private folderPicker = new SceneFolderPicker((loading,error)=>{
     this.folderLoading = loading;
-    const root = this.element?.[0];
+    const root = this.element;
     if (!this.folderStep || !root) return;
     const next = root.querySelector<HTMLButtonElement>('[data-folder-next]');
     if (next) next.disabled = loading || !!error;
     const status = root.querySelector<HTMLElement>('[data-folder-status]');
     if (status) status.textContent = error ? `Could not browse folder: ${String(error)}` : loading ? "Loading folder…" : "";
-  },()=>{if (!this.busy && !this.folderLoading) (this.form as HTMLFormElement | null)?.requestSubmit();});
+  },()=>{if (!this.busy && !this.folderLoading) (this.editorForm as HTMLFormElement | null)?.requestSubmit();});
   private scannedFolder = "";
   private get canGoBack() { return !this.scenes.some(scene => scene.created || scene.pending); }
   constructor(private map = "", private imports: ImportFile[] = [], private files: string[] = [], private warnings: string[] = []) {
     super({}); this.selection = planSelection(map, imports, files, warnings);
   }
-  static override get defaultOptions(): FormApplicationOptions {
-    return {...super.defaultOptions, classes:[...(super.defaultOptions.classes ?? []),"pneuma-scene-creator-window"], title: "Quick Scene Importer", template: `modules/${MODULE_ID}/templates/scene-creator.hbs`,
-      width: Math.min(1400,(globalThis.innerWidth || 1440)-40), height: Math.min(850,(globalThis.innerHeight || 890)-40),
-      resizable: true, closeOnSubmit: false, submitOnClose: false, submitOnChange: false};
-  }
+  static override DEFAULT_OPTIONS: typeof foundry.applications.api.ApplicationV2.DEFAULT_OPTIONS = {classes: ["pneuma-scene-creator-window"], window: {title: "Quick Scene Importer", resizable: true}, position: {width: Math.min(1400,(globalThis.innerWidth || 1440)-40), height: Math.min(850,(globalThis.innerHeight || 890)-40)}};
+  static override PARTS = {body: {template: `modules/${MODULE_ID}/templates/scene-creator.hbs`}};
   override getData() {
     return {failure: this.failure, review: this.reviewing, folderStep:this.folderStep, selecting:!this.folderStep && !this.reviewing,
       folderPath:this.folderPath,
@@ -94,8 +93,7 @@ export class SceneCreator extends FormApplication {
         wallCount:list(scene.data.walls).length,lightCount:list(scene.data.lights).length,tileCount:list(scene.data.tiles).length,
         tokenCount:list(scene.data.tokens).length,soundCount:list(scene.data.sounds).length,noteCount:list(scene.data.notes).length,drawingCount:list(scene.data.drawings).length}))};
   }
-  override activateListeners(html: JQuery) {
-    super.activateListeners(html);
+  protected override bindContent(html: JQuery) {
     const root = html[0]!;
     if (this.folderStep) {
       root.querySelector('[data-cancel-scan]')?.addEventListener('click',()=>this.preparation?.abort());
@@ -112,7 +110,7 @@ export class SceneCreator extends FormApplication {
     });
     if (!this.reviewing) {
       setupSelection(root,this.selection,this.map);
-      root.querySelector("[data-browse-json]")!.addEventListener("click",()=>new FilePicker({type:"any",callback:path=>{
+      root.querySelector("[data-browse-json]")!.addEventListener("click",()=>new NativeFilePicker({type:"any",callback:path=>{
         void (async()=>{
           const response=await fetch(path,{signal:AbortSignal.timeout(15000)});
           if (!response.ok) throw new Error(`Could not read Scene file: HTTP ${response.status}`);
@@ -156,12 +154,12 @@ export class SceneCreator extends FormApplication {
       if (!scene.created) setupPreview(section, scene);
     }
   }
-  protected override async _updateObject(_event: Event, _submitted: Record<string, unknown>) {
+  protected override async saveForm(_event: Event, _submitted: Record<string, unknown>) {
     if (this.busy || this.folderLoading) return;
     this.busy = true;
     try {
       if (!game.user?.isGM) throw new Error("Only the GM can create scenes.");
-      if (!this.form) throw new Error("The Quick Scene Importer form is unavailable.");
+      if (!this.editorForm) throw new Error("The Quick Scene Importer form is unavailable.");
       if (this.folderStep) {
         const selectedMap = this.folderPicker.selectedFile;
         if (!isMedia(selectedMap) || isOverlay(selectedMap)) throw new Error("Select a map image or video before continuing.");
@@ -171,13 +169,13 @@ export class SceneCreator extends FormApplication {
         const key = JSON.stringify([source,bucket,path,selectedMap]);
         if (key === this.scannedFolder) {this.folderStep = false; this.failure = ""; this.render(false); return;}
         const cancellation = this.preparation = new AbortController();
-        const root = this.element[0]!;
+        const root = this.element;
         const controls = root.querySelector<HTMLElement>('[data-native-folder]')!;
         controls.inert = true;
         const cancel = root.querySelector<HTMLButtonElement>('[data-cancel-scan]')!; cancel.hidden = false;
         const status = root.querySelector<HTMLElement>('[data-folder-status]')!;
         try {
-          const scan = await scanFolders(path,target=>FilePicker.browse(source,target,{bucket:source === "s3" ? bucket : undefined}),count=>{status.textContent = `Searching folders: ${count}`;},cancellation.signal);
+          const scan = await scanFolders(path,target=>NativeFilePicker.browse(source,target,{bucket:source === "s3" ? bucket : undefined}),count=>{status.textContent = `Searching folders: ${count}`;},cancellation.signal);
           if (!scan.files.includes(selectedMap)) throw new Error("The selected map was not found in this folder. Select an available map file.");
           status.textContent = "Reading Scene files…";
           const found = await readImports(scan.files,undefined,cancellation.signal);
@@ -191,12 +189,12 @@ export class SceneCreator extends FormApplication {
         return;
       }
       if (!this.reviewing) {
-        this.selectionFields = captureFields(this.form as HTMLFormElement);
+        this.selectionFields = captureFields(this.editorForm as HTMLFormElement);
         const signature = JSON.stringify(this.selectionFields);
         if (signature === this.preparedSelection && this.scenes.length) {
           this.reviewing = true; this.failure = ""; this.render(false); return;
         }
-        const plans = readSelection(this.form as HTMLFormElement,this.selection);
+        const plans = readSelection(this.editorForm as HTMLFormElement,this.selection);
         if (!plans.length) throw new Error("Select at least one scene.");
         const prepared: PreparedScene[] = [];
         const preparation = this.preparation = new AbortController();
@@ -205,8 +203,8 @@ export class SceneCreator extends FormApplication {
         this.scenes = prepared; this.reviewFields = []; this.selectedScene = 0; this.preparedSelection = signature;
         this.reviewing = true; this.failure = ""; this.render(false); return;
       }
-      if (!this.form) throw new Error("The Quick Scene Importer form is unavailable.");
-      const values = new FormData(this.form as HTMLFormElement);
+      if (!this.editorForm) throw new Error("The Quick Scene Importer form is unavailable.");
+      const values = new FormData(this.editorForm as HTMLFormElement);
       const data = this.scenes.map((scene,i) => {
         if (scene.created) return undefined;
         return buildScene(scene,values,i);
@@ -227,10 +225,10 @@ export class SceneCreator extends FormApplication {
           await applySceneOverrides(scene,draft,payload);
         }
         this.scenes[i]!.created = scene.id;
-        const section = this.form!.querySelector<HTMLElement>(`[data-scene="${i}"]`)!;
+        const section = this.editorForm!.querySelector<HTMLElement>(`[data-scene="${i}"]`)!;
         section.querySelector<HTMLFieldSetElement>("fieldset")!.disabled = true;
         section.querySelector("[data-scene-title]")!.textContent = `${basename(this.scenes[i]!.map)} - saved`;
-        const choice = this.form!.querySelector(`[data-select-scene="${i}"]`);
+        const choice = this.editorForm!.querySelector(`[data-select-scene="${i}"]`);
         if (choice) choice.textContent = `${basename(draft.map)} - saved`;
         try { await refreshSceneThumbnail(scene); }
         catch (error) {
@@ -246,10 +244,10 @@ export class SceneCreator extends FormApplication {
       catch (cleanupError) { error = new Error(`${error instanceof Error ? error.message : error} Cleanup failed: ${String(cleanupError)}. Keep this window open and retry.`); }
       this.failure = `${error instanceof Error ? error.message : String(error)} (${this.scenes.filter(scene=>scene.created).length} scenes saved.)`;
       console.error(`${MODULE_ID} | Import`,error); ui.notifications?.error(this.failure);
-      const message = this.form?.querySelector<HTMLElement>("[data-error]"); if (message) message.textContent = this.failure;
+      const message = this.editorForm?.querySelector<HTMLElement>("[data-error]"); if (message) message.textContent = this.failure;
     } finally {
       this.busy = false; this.preparation = undefined;
-      const back = this.form?.querySelector<HTMLButtonElement>("[data-back]");
+      const back = this.editorForm?.querySelector<HTMLButtonElement>("[data-back]");
       if (back) back.disabled = !this.canGoBack;
     }
   }
@@ -261,14 +259,14 @@ export class SceneCreator extends FormApplication {
       draft.pending = undefined;
     }
   }
-  override async close(options?: Application.CloseOptions) {
+  override async close(options?: {animate?: boolean}) {
     if (this.busy) {
-      if (!this.preparation) return;
+      if (!this.preparation) return this;
       this.preparation.abort();
     }
     this.folderPicker.detach();
     await this.folderPicker.close();
-    try { await this.cleanupIncomplete(); } catch (error) { ui.notifications?.error(String(error)); return; }
+    try { await this.cleanupIncomplete(); } catch (error) { ui.notifications?.error(String(error)); return this; }
     creator = undefined; return super.close(options);
   }
 }

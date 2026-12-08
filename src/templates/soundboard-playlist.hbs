@@ -1,0 +1,6 @@
+<details data-soundboard-playlist="{{id}}" {{#if open}}open{{/if}}>
+  <summary class="pvt-playlist-name">{{name}}</summary>
+  <div class="pvt-sound-grid">
+    {{#each sounds}}{{> "modules/pneuma-scenetools/templates/soundboard-tile.hbs"}}{{/each}}
+  </div>
+</details>

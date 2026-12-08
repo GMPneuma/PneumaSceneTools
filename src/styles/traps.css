@@ -458,7 +458,7 @@
 .hazard-summary-layout .hazard-second > section:not(:last-child)::after { top: calc(100% + 13px); bottom: auto; height: 20px; line-height: 20px; transform: translateY(-50%); display: grid; place-items: center; }
 
 /* Foundry-style dark translucent chrome for the compact gameplay panel. */
-.window-app.hazard-native-panel { background: rgba(20,20,20,.82); color: var(--color-text-light-primary,#f0f0e0); border: 1px solid var(--color-border-dark,#111); box-shadow: 0 0 12px #0008; }
+.application.hazard-native-panel { background: rgba(20,20,20,.82); color: var(--color-text-light-primary,#f0f0e0); border: 1px solid var(--color-border-dark,#111); box-shadow: 0 0 12px #0008; }
 .hazard-native-panel .window-content { background: transparent; color: var(--color-text-light-primary,#f0f0e0); }
 .hazard-native-panel .hazard-library h2, .hazard-native-panel .hazard-row-controls label { color: inherit; }
 .hazard-native-panel .hazard-library > .notes { color: var(--color-text-light-5,#bbb); }

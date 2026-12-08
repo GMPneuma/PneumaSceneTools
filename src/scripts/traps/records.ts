@@ -1,6 +1,6 @@
 import { hazardsAvailable, requireHazards } from "./dependency.js";
 import { MODULE_ID } from "../settings.js";
-import { activeGM } from "../netarch/templates.js";
+
 import { validateTrap, type TrapConfig, type Point } from "./model.js";
 export function gm(): void { requireHazards(); if (!game.user?.isGM)
   throw Error("Only a GM can manage hazards."); }
@@ -27,7 +27,7 @@ export async function updateTrap(d: Hazard, changes: Record<string, unknown>): P
       : JSON.stringify(foundry.utils.getProperty(config, key)) === JSON.stringify(value));
   if (!retained) throw Error(result ? "Foundry did not retain the hazard changes. Your draft is still in the editor." : "Hazard save was cancelled before the changes were stored. Your draft is still in the editor.");
 }
-export const authority = () => hazardsAvailable() && !!game.user?.isGM && activeGM()?.id === game.user.id;
+export const authority = () => hazardsAvailable() && !!game.user?.isGM && game.users?.activeGM?.id === game.user.id;
 export function trapData(d: Hazard): TrapConfig | undefined {
   const t = d instanceof SceneHazard ? d.config : undefined;
   if(!t)return;
@@ -45,7 +45,7 @@ export async function resolveHazard(uuid: string): Promise<Hazard | null> {
   }
   return null;
 }
-export const center = (t: TokenDocument): Point => ({ x: t.x + (t.width ?? 1) * (t.parent?.grid.size ?? 100) / 2, y: t.y + (t.height ?? 1) * (t.parent?.grid.size ?? 100) / 2 });
+export {tokenCenter as center} from "../token-geometry.js";
 export const TRAP_BEHAVIOR = "pneuma-scenetools.trap";
 export const regionPosition = (d: RegionDocument): Point => {
   const object = canvas.scene?.id === d.parent?.id ? canvas.regions?.get(d.id!) : undefined;

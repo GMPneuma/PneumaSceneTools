@@ -1,10 +1,12 @@
+import {prepareWindowPage} from './v13-window-fixture.mjs';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {resolve} from 'node:path';
 import {chromium} from 'playwright';
 const browser=await chromium.launch({headless:true,channel:process.env.PNEUMA_BROWSER_CHANNEL});
 try {
- const page=await browser.newPage({viewport:{width:1100,height:800}}),errors=[];page.on('pageerror',e=>errors.push(e.message));
+ const page=await browser.newPage({viewport:{width:1100,height:800}}),errors=[];
+  await prepareWindowPage(page);page.on('pageerror',e=>errors.push(e.message));
  await page.route('https://names.test/**',async route=>{const path=new URL(route.request().url()).pathname.replace(/^\/modules\/pneuma-scenetools\//,'');if(path==='/')return route.fulfill({contentType:'text/html',body:'<html><body></body></html>'});return route.fulfill({contentType:path.endsWith('.js')?'text/javascript':'text/plain',body:await readFile(resolve('dist',path))});});
  await page.goto('https://names.test/');
  await page.addScriptTag({content:await readFile('node_modules/handlebars/dist/handlebars.js','utf8')});
@@ -14,10 +16,10 @@ try {
  await page.evaluate(async()=>{
   window.FormApplication=class {};
   window.game={user:{isGM:true},settings:{get:()=>window.recipe}};
-  window.CONST={TABLE_RESULT_TYPES:{TEXT:0}};
+  window.CONST={TABLE_RESULT_TYPES:{TEXT:"text"}};
   let roll=0;window.calls=[];
   const rows=[{id:'first',name:'Mook First names',text:'Joe'},{id:'last',name:'Names Last names',text:'Smith'},{id:'handle',name:'mook Handles',text:'"The Hammer"'},{id:'loot',name:'Loot',text:'Excluded'},{id:'other',name:'Other Names',text:'Excluded'}];
-  game.tables={contents:rows,get:id=>{const row=rows.find(r=>r.id===id);return row?{...row,roll:async options=>{calls.push(options);return {results:[{type:0,text:row.id==='first'&&roll++>0?'Tim':row.text}]}}}:undefined;}};
+  game.tables={contents:rows,get:id=>{const row=rows.find(r=>r.id===id);return row?{...row,roll:async options=>{calls.push(options);return {results:[{type:"text",description:row.id==='first'&&roll++>0?'Tim':row.text}]}}}:undefined;}};
   window.renderTemplate=async(path,data)=>Handlebars.compile(await(await fetch('/'+path)).text())(data);
   window.Dialog=class {constructor(data){this.data=data;}render(){this.root=document.createElement('div');this.root.className='dialog';this.root.innerHTML=this.data.content;document.body.append(this.root);this.data.render?.([this.root]);return this;}async close(){this.root.remove();this.data.close?.();}};
   window.names=await import('/modules/pneuma-scenetools/scripts/mookmaker/names.js');
@@ -89,7 +91,8 @@ try {
   if(created.some(table=>!table.img.endsWith('/name-generator.svg')))throw Error('Missing starter icon');
   created[0].img='icons/svg/d20-grey.svg';created[1].img='custom.webp';
   await ensureNameTables();if(!created[0].img.endsWith('/name-generator.svg')||created[1].img!=='custom.webp')throw Error('Existing icon update failed');
-  created[0].results[0].text='Edited';await ensureNameTables();if(created[0].results[0].text!=='Edited')throw Error('Starter edit overwritten');
+  if(!created.every(table=>table.results.every(result=>result.type==='text' && result.description)))throw Error('Missing v13 text result description');
+  created[0].results[0].description='Edited';await ensureNameTables();if(created[0].results[0].description!=='Edited')throw Error('Starter edit overwritten');
  });
  assert.deepEqual(errors,[]);console.log('Mook name browser checks passed: order, quoting, rerolls, manual tables/edits, cancellation, config save, and category overrides.');
 }finally{await browser.close();}

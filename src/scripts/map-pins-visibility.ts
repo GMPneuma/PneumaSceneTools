@@ -11,12 +11,12 @@ export function refreshPinVisibility():void {
 let installed=false;
 export function installPinVisibility():void {
   if(installed)return;
-  libWrapper.register(MODULE_ID,"NotesLayer.prototype._deactivate",function(this:NotesLayer,wrapped:()=>unknown){
+  libWrapper.register(MODULE_ID,"foundry.canvas.layers.NotesLayer.prototype._deactivate",function(this:NotesLayer,wrapped:()=>unknown){
     const result=wrapped();
     if(pinningEnabled(canvas.scene) && this.objects){this.objects.visible=true;this.interactiveChildren=true;}
     return result;
   },"WRAPPER");
-  libWrapper.register(MODULE_ID,"NotesLayer.prototype._draw",async function(this:NotesLayer,wrapped:(...args:unknown[])=>Promise<unknown>,...args:unknown[]){
+  libWrapper.register(MODULE_ID,"foundry.canvas.layers.NotesLayer.prototype._draw",async function(this:NotesLayer,wrapped:(...args:unknown[])=>Promise<unknown>,...args:unknown[]){
     const result=await wrapped(...args);
     if(pinningEnabled(canvas.scene) && this.objects){this.objects.visible=true;this.interactiveChildren=true;}
     return result;

@@ -1,3 +1,4 @@
+import './window-environment.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {installPinVisibility,refreshPinVisibility} from '../dist/scripts/map-pins-visibility.js';
@@ -16,9 +17,9 @@ test('POI visibility overrides the layer for players without changing saved pref
   installPinVisibility();installPinVisibility();assert.equal(wrappers.size,2);
   hooks.get('canvasReady')();assert.equal(layer.objects.visible,true);assert.equal(layer.interactiveChildren,true);
   const deactivate=()=>{layer.objects.visible=layer.interactiveChildren=false;return 'native-result';};
-  assert.equal(wrappers.get('NotesLayer.prototype._deactivate').call(layer,deactivate),'native-result');
+  assert.equal(wrappers.get('foundry.canvas.layers.NotesLayer.prototype._deactivate').call(layer,deactivate),'native-result');
   assert.equal(layer.objects.visible,true);
-  await wrappers.get('NotesLayer.prototype._draw').call(layer,async()=>deactivate());
+  await wrappers.get('foundry.canvas.layers.NotesLayer.prototype._draw').call(layer,async()=>deactivate());
   assert.equal(layer.objects.visible,true);
   setting.onChange(false);assert.equal(nativeChanges,1);assert.equal(layer.objects.visible,true);assert.equal(saved,false);
   assert.deepEqual(layer.placeables,[{visible:false},{visible:true}]);
@@ -30,7 +31,7 @@ test('POI visibility overrides the layer for players without changing saved pref
   layer.active=true;refreshPinVisibility();assert.equal(layer.objects.visible,true);
   layer.active=false;saved=true;refreshPinVisibility();assert.equal(layer.objects.visible,true);
   canvas.scene={id:'ordinary',flags:{}};saved=false;hooks.get('canvasReady')();assert.equal(layer.objects.visible,false);
-  wrappers.get('NotesLayer.prototype._deactivate').call(layer,deactivate);assert.equal(layer.objects.visible,false);
+  wrappers.get('foundry.canvas.layers.NotesLayer.prototype._deactivate').call(layer,deactivate);assert.equal(layer.objects.visible,false);
   canvas.scene=scene;scene.flags['pneuma-scenetools'].mapPinning=true;hooks.get('canvasReady')();assert.equal(layer.objects.visible,true);
 });
 

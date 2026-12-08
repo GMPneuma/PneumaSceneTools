@@ -54,8 +54,8 @@ export function enableSceneOverrides(scene: PreparedScene, files: string[]): voi
 
 export async function prepareScene(map: string, selected: ImportFile | undefined, files: string[], paired: boolean, mode: "json" | "edit", signal = new AbortController().signal): Promise<PreparedScene> {
   const dimensions = await imageDimensions(map,signal);
-  if (selected?.kind === "Foundry Scene" && Number(String(record(selected.data._stats).coreVersion ?? "12").split(".")[0]) > 12) {
-    throw new Error("This Scene export targets a newer Foundry version. Choose a Foundry v12 export or image-only creation.");
+  if (selected?.kind === "Foundry Scene" && Number.parseInt(String(record(selected.data._stats).coreVersion), 10) > 13) {
+    throw new Error("This Scene export targets a newer Foundry version. Choose a Foundry v13 or earlier export, or create the scene from the image.");
   }
   const systemGrid = record(game.system?.grid);
   let data: Data = {};
@@ -190,7 +190,7 @@ export async function applySceneOverrides(scene: Scene, draft: PreparedScene, de
     if (value !== undefined && value !== foundry.utils.getProperty(imported,path)) changes[path] = value;
   }
   if (Object.keys(changes).length) {
-    await scene.update(changes);
+    await scene.update(structuredClone(changes));
     assertStoredChanges(scene, changes);
   }
   if (draft.useJson) return;
@@ -205,14 +205,14 @@ export async function applySceneOverrides(scene: Scene, draft: PreparedScene, de
       if (current && value !== undefined && value !== foundry.utils.getProperty(current,path)) updates.push({_id:data._id,[path]:value});
     }
     if (updates.length) {
-      await scene.updateEmbeddedDocuments(type,updates);
+      await scene.updateEmbeddedDocuments(type,structuredClone(updates));
       const saved = scene.toObject() as unknown as Data;
       for (const update of updates) assertStoredChanges(list(saved[collection]).find(item => record(item)._id === update._id) as object | undefined, update);
     }
   }
   const addedTiles = list(desired.tiles).slice(list(draft.data.tiles).length);
   if (addedTiles.length) {
-    const created = await scene.createEmbeddedDocuments("Tile",addedTiles as TileDocument.CreateData[]);
+    const created = await scene.createEmbeddedDocuments("Tile",structuredClone(addedTiles) as TileDocument.CreateData[]);
     if (created?.length !== addedTiles.length) throw new Error("Scene overlay creation was cancelled or only partially saved.");
     const saved = list((scene.toObject() as unknown as Data).tiles);
     for (const [index, tile] of created.entries()) {

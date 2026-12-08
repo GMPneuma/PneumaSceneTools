@@ -5,13 +5,35 @@ declare global {interface SettingConfig {
   "pneuma-scenetools.vehicleHudColor":string;
 }}
 
+export function hudControls(root: HTMLElement, side: "left" | "right" = "left"): HTMLElement {
+  const existing = root.querySelector<HTMLElement>('.pneuma-vehicle-controls[data-hud-side="' + side + '"]');
+  if (existing) return existing;
+  const group = document.createElement("div");
+  group.className = "pneuma-vehicle-controls";
+  group.dataset.hudSide = side;
+  group.setAttribute("role", "group");
+  group.setAttribute("aria-label", "Scene Tools controls");
+  (root.querySelector(":scope > .col." + side + ":not(.pneuma-combat-column)") ?? root).append(group);
+  return group;
+}
+
+export function hudButton(label: string, markup: string): HTMLButtonElement {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "control-icon";
+  button.dataset.tooltip = label;
+  button.setAttribute("aria-label", label);
+  button.innerHTML = markup;
+  return button;
+}
+
 export function styleVehicleHud(root:HTMLElement):void {
   const controls=root.querySelector<HTMLElement>('.pneuma-vehicle-controls');
   if(!controls)return;
   // Attribute controls (such as elevation) use larger numeric text than HUD icons.
   // Match an actual native icon button, not the first control in the column.
-  const native=[...root.querySelectorAll<HTMLElement>(':scope > .col > .control-icon')]
-    .find(button=>!button.matches('.attribute')&&!button.querySelector('input')&&button.querySelector(':scope > i'));
+  const native=[...root.querySelectorAll<HTMLElement>(':scope > .col > :is(button[data-action], .control-icon)')]
+    .find(button=>!button.matches('.attribute')&&!button.querySelector('input')&&(!button.children.length || button.querySelector(':scope > i')));
   if(native){
     const style=getComputedStyle(native);
     if(native.parentElement)controls.style.rowGap=getComputedStyle(native.parentElement).rowGap;

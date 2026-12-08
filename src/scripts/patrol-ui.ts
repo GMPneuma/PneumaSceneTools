@@ -1,3 +1,8 @@
+import type {NativeSettingScope} from "./user-scope.js";
+import {renderSceneTemplate} from "./scene-templates.js";
+import {confirmDialog} from "./scene-dialog.js";
+import {ScenePanel} from "./scene-window.js";
+import {addSceneButton, type SceneTools} from "./scene-controls.js";
 import {openPatrolController} from "./patrol-controller.js";
 import {registerPatrolHud} from "./patrol-hud.js";
 import {isVehicleToken} from "./vehicle-rotation.js";
@@ -6,10 +11,10 @@ import {patrolConfig, patrolOperations, savePatrol, deletePatrol, hasPatrol, pat
 import {validateConfig, type PatrolConfig} from "./patrol-model.js";
 
 const MAX_EDITOR_WAYPOINTS=10;
-let active:Dialog|undefined;
+let active: ScenePanel|undefined;
 export async function openPatrols(selected?:TokenDocument):Promise<void> {
   if(!game.user?.isGM||!canvas.scene)return;
-  if(active){active.bringToTop();const select=active.element?.[0]?.querySelector<HTMLSelectElement>('[name="token"]');if(selected&&select&&select.value!==selected.id){select.value=selected.id!;select.dispatchEvent(new Event("change",{bubbles:true}));}return;}
+  if(active){active.bringToFront();const select=active.element?.querySelector<HTMLSelectElement>('[name="token"]');if(selected&&select&&select.value!==selected.id){select.value=selected.id!;select.dispatchEvent(new Event("change",{bubbles:true}));}return;}
   const scene=canvas.scene;
   let token=selected??canvas.tokens?.controlled[0]?.document??scene.tokens.contents.find(t=>!!t.actor);
   if(!token){ui.notifications?.warn("Place a token on this scene first.");return;}
@@ -64,12 +69,12 @@ export async function openPatrols(selected?:TokenDocument):Promise<void> {
       }row.append(controls);body.append(row);
     });
   }
-  const content=await renderTemplate(`modules/${MODULE_ID}/templates/patrol.hbs`,{
+  const content=await renderSceneTemplate(`modules/${MODULE_ID}/templates/patrol.hbs`,{
     tokens:scene.tokens.contents.filter(t=>t.actor).map(t=>({id:t.id,name:t.name,selected:t.id===token!.id})),config:draft,
     modes:{loop:"Loop",reverse:"Back & Forth",roam:"Random"},regions:Object.fromEntries(scene.regions.contents.map(r=>[r.id,r.name])),
   });
   if(active||canvas.scene?.id!==scene.id||!game.user?.isGM)return;
-  const dialog=new Dialog({title:"Patrol",content,buttons:{},render:html=>{
+  const dialog=new ScenePanel({title:"Patrol",content,render:html=>{
     root=(html as JQuery)[0]!;
     const form=root.querySelector("form")!;
     const master=form.querySelector<HTMLInputElement>('[name="available"]')!;
@@ -141,7 +146,7 @@ export async function openPatrols(selected?:TokenDocument):Promise<void> {
     form.querySelector('[name="token"]')!.addEventListener("change",event=>void run(async()=>{
       const select=event.target as HTMLSelectElement, next=scene.tokens.get(select.value);
       if(!next){select.value=token!.id!;throw new Error("That token no longer exists.");}
-      if(dirty&&!await Dialog.confirm({title:"Discard patrol edits?",content:"<p>Discard unsaved edits and select another token?</p>",defaultYes:false})){select.value=token!.id!;return;}
+      if(dirty&&!await confirmDialog({window: {title: "Discard patrol edits?"}, content: "<p>Discard unsaved edits and select another token?</p>", rejectClose: false, yes: {default: false}, no: {default: true}})){select.value=token!.id!;return;}
       token=next;reload();
     }));
     root.querySelector('[data-action="pick"]')!.addEventListener("click",()=>{
@@ -159,7 +164,7 @@ export async function openPatrols(selected?:TokenDocument):Promise<void> {
       const target=token!;
       const message=document.createElement("p");
       message.textContent=`Delete all patrol settings for ${target.name}? This cannot be undone.`;
-      const confirmed=await Dialog.confirm({title:"Delete patrol?",content:message.outerHTML,defaultYes:false});
+      const confirmed=await confirmDialog({window: {title: "Delete patrol?"}, content: message.outerHTML, rejectClose: false, yes: {default: false}, no: {default: true}});
       if(!confirmed || active!==dialog || canvas.scene!==scene)return;
       await deletePatrol(target);
       reload();
@@ -173,8 +178,10 @@ export async function openPatrols(selected?:TokenDocument):Promise<void> {
   Hooks.on("canvasTearDown",close);Hooks.on("deleteToken",deleted);active=dialog;dialog.render(true);
 }
 export function registerPatrolUI():void {
+  game.settings!.register(MODULE_ID,"patrolNarrow",{name:"Narrow patrol controller",scope:"user" as NativeSettingScope,config:false,type:Boolean,default:false});
+  game.settings!.register(MODULE_ID,"patrolPosition",{name:"Patrol controller position",scope:"user" as NativeSettingScope,config:false,type:Object,default:{}});
   registerPatrolHud(openPatrols);
-  Hooks.on("getSceneControlButtons",(controls:SceneControl[])=>{
-    if(game.user?.isGM)controls.find(c=>c.name==="token")?.tools.push({name:"patrol",title:"Scene Tools - Patrol",icon:"fas fa-route",button:true,onClick:()=>openPatrolController(openPatrols)});
+  Hooks.on("getSceneControlButtons", (controls: SceneTools) => {
+    addSceneButton(controls, "tokens", "patrol", "Scene Tools - Patrol", "fas fa-route", () => openPatrolController(openPatrols));
   });
 }

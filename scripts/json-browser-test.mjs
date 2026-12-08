@@ -7,7 +7,7 @@ try {
   // Generic filenames in a conventional folder must still be discovered together.
   const json=n=>`maps/FoundryWalls/export-${n}.json`;
   const source=n=>({name:`Corporate Eatery Interior Floor ${n}`,width:4000,height:3000,
-    _id:`ExportScene0000${n}`,_stats:{coreVersion:"12.331"},background:{src:image(n),offsetX:4,offsetY:8,scaleX:1,scaleY:1},
+    _id:`ExportScene0000${n}`,_stats:{coreVersion:n===1?"12.331":"13.351"},background:{src:image(n),offsetX:4,offsetY:8,scaleX:1,scaleY:1},
     foreground:"assets/canopy.webp",foregroundElevation:12,padding:0.25,
     grid:{type:1,size:128,distance:2,units:"m",color:"#ff0000",alpha:0.4,style:"solidLines",thickness:1},
     environment:{darknessLevel:0.65,globalLight:{enabled:false,alpha:0.8},cycle:true},
@@ -61,6 +61,7 @@ try {
   assert.ok((await state()).scenes.every(scene=>scene.grid.color==="#000000"));
   const migrationSources=await page.evaluate(()=>globalThis.importSources);
   assert.equal(migrationSources[0]._stats.coreVersion,"12.331");
+  assert.ok(migrationSources.some(source=>source._stats.coreVersion==="13.351"));
   assert.equal(migrationSources[0].journal,"JournalOriginal1");
   // Failed native imports remove their incomplete destination before retry.
   await page.waitForFunction(()=>!document.querySelector('form'));

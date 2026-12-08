@@ -1,3 +1,4 @@
+import './window-environment.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {environment,Collection,applyChanges} from './netarch/helpers.mjs';
@@ -33,6 +34,34 @@ test('purge unloads native UUID ammunition references and preserves retained amm
  actor.deleteEmbeddedDocuments=async(_type,ids)=>{assert.equal(actor.items.get('gun').system.magazine.value,0);assert.deepEqual(actor.items.get('gun').system.installedItems.list,[]);ids.forEach(id=>actor.items.delete(id));};
  assert.equal(await purgeGear(token),true);assert(actor.items.has('ammo'));
 });
+
+for (const [equipped, installed, legacyReference] of [
+  ['equipped', ['scope', 'grip', 'Actor.base.Item.loaded'], undefined],
+  ['carried', ['loaded', 'grip', 'scope'], undefined],
+  ['carried', ['grip', 'loaded', 'scope'], 'Actor.base.Item.unrelated'],
+]) {
+  test(`purge retains loaded and matching ammunition when ${equipped} with ${installed.join(', ')}`, async () => {
+    const {actor, token, values} = setup();
+    values.set('retainWeaponAmmunition', true);
+    const ammunition = {variety: 'mediumPistol', type: 'basic'};
+    const weapon = gear('weapon', 'weapon', {
+      equipped,
+      installedItems: {list: installed},
+      magazine: {value: 6, ammoData: legacyReference ? {uuid: legacyReference} : null},
+    });
+    actor.items = new Collection([
+      weapon, gear('scope', 'itemUpgrade'), gear('grip', 'itemUpgrade'),
+      gear('loaded', 'ammo', ammunition), gear('stock', 'ammo', ammunition),
+      gear('unrelated', 'ammo', {...ammunition, type: 'armorPiercing'}),
+    ]);
+
+    assert.equal(await purgeGear(token), true);
+    assert.deepEqual([...actor.items.keys()], ['weapon', 'scope', 'grip', 'loaded', 'stock']);
+    assert.deepEqual(weapon.system.installedItems.list, installed);
+    assert.equal(weapon.system.magazine.value, 6);
+  });
+}
+
 test('cancelled unload prevents deletion, cancelled deletion restores a surviving magazine',async()=>{
  for(const cancel of ['unload','delete']){
   const {actor,token}=setup();actor.items=new Collection([gear('gun','weapon',{magazine:{value:6},installedItems:{list:['Actor.base.Item.ammo']}}),gear('ammo','ammo')]);
@@ -96,4 +125,16 @@ test('scene overrides detect partial overlay creation and verify persisted overl
  scene.createEmbeddedDocuments=async(type,rows)=>create(type,rows.slice(0,1));
  await assert.rejects(applySceneOverrides(scene,draft,desired),/partially saved/);
  const fresh=sceneFixture();await applySceneOverrides(fresh.scene,fresh.draft,{tiles:[...fresh.data.tiles,overlay]});assert.equal(fresh.data.tiles.length,3);
+});
+
+test('Mook Apply detects fields pruned in place and restores the token',async()=>{
+ const {token,changes}=setup();
+ token.document.update=async function(data){delete data.disposition;applyChanges(this,data);};
+ await quiet(()=>assert.rejects(applyMookChanges(changes),/did not save disposition/));
+ assert.equal(token.document.name,'Mook');assert.equal(token.actor.system.stats.move.value,4);
+});
+test('scene overrides detect embedded fields pruned from the submitted patch',async()=>{
+ const {data,scene,draft}=sceneFixture();
+ scene.updateEmbeddedDocuments=async(_type,rows)=>{for(const row of rows)delete row['texture.src'];};
+ await assert.rejects(applySceneOverrides(scene,draft,{tiles:data.tiles.map(row=>({...row,texture:{src:'new.webp'}}))}),/did not save/);
 });

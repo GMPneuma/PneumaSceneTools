@@ -1,3 +1,5 @@
+import {renderSceneTemplate} from "./scene-templates.js";
+import {ScenePanel} from "./scene-window.js";
 import {MODULE_ID} from "./settings.js";
 import {parseHoverPage} from "./map-pins-hover.js";
 import {DEFAULT_PIN,pinInfo,pinningEnabled,validatePinDefaults} from "./map-pins-data.js";
@@ -45,10 +47,10 @@ export async function openPinStyleEditor(scene:Scene,ids:string[]):Promise<void>
     const page=managed?ownPage:note.entry?.pages.get(pinInfo(note)?.descriptionPageId??"");
     for(const section of parseHoverPage(page?.text.content??""))if(!["description","image"].includes(section.name.toLocaleLowerCase()))headings.add(section.name);
   }
-  const content=await renderTemplate("modules/pneuma-scenetools/templates/map-pins-bulk.hbs",{
+  const content=await renderSceneTemplate("modules/pneuma-scenetools/templates/map-pins-bulk.hbs",{
     count:ids.length,pins:ids.map(id=>{const note=scene.notes.get(id);return {name:note?.text||note?.entry?.name||"Map pin"};}),headings:[...headings],fonts:Object.entries(FontConfig.getAvailableFontChoices()).map(([value,label])=>({value,label}))
   });
-  const dialog=new Dialog({title:"Edit selected POIs",content,buttons:{},render:html=>{
+  const dialog=new ScenePanel({title:"Edit selected POIs",content,render:html=>{
     const form=html[0]!.querySelector<HTMLFormElement>(".pin-bulk-style")!;
     const mode=form.elements.namedItem("sectionsMode") as HTMLSelectElement;
     mode.addEventListener("change",()=>{form.querySelector<HTMLElement>(".pin-section-list")!.hidden=mode.value!=="selected";});

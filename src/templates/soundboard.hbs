@@ -1,0 +1,12 @@
+<div class="pvt-simple-soundboard">
+  <input type="search" name="soundboardSearch" value="{{searchQuery}}" placeholder="Search tracks" aria-label="Search tracks" {{#unless hasSounds}}disabled{{/unless}}>
+  {{#if hasSounds}}
+  <p class="pvt-soundboard-empty" data-search-empty role="status" hidden>No matching tracks.</p>
+  <ol class="directory-list">
+    {{#each folders}}{{> "modules/pneuma-scenetools/templates/soundboard-folder.hbs"}}{{/each}}
+  </ol>
+  {{#each playlists}}{{> "modules/pneuma-scenetools/templates/soundboard-playlist.hbs"}}{{/each}}
+  {{else}}
+  <p class="pvt-soundboard-empty">{{#if isGM}}{{#if boards.length}}Add a sound to an included playlist to start using the board.{{else}}Edit a playlist, set Playback Mode to <strong>Soundboard Only</strong>, enable <strong>Include in Scene Tools - Soundboard</strong>, and save.{{/if}}{{else}}The GM can add tracks from Soundboard Only playlists.{{/if}}</p>
+  {{/if}}
+</div>

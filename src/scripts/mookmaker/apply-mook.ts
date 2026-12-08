@@ -71,7 +71,7 @@ async function applyMookChangesUnlocked(changes: ApplyMookChanges): Promise<bool
       update(data: object): Promise<unknown>;
     };
     const updateDelta = async (data: object) => {
-      await updatableDelta.update(data);
+      await updatableDelta.update(structuredClone(data));
       assertStoredChanges(token.actor, data);
     };
     const bulletDodging = changes.bulletDodging ?? "unchanged";
@@ -108,11 +108,11 @@ async function applyMookChangesUnlocked(changes: ApplyMookChanges): Promise<bool
       rollbackActions.push(async () => {
         const currentActor = token.actor;
         if (currentActor && rollbackUpdates.length > 0) {
-          await currentActor.updateEmbeddedDocuments("Item", rollbackUpdates);
+          await currentActor.updateEmbeddedDocuments("Item", structuredClone(rollbackUpdates));
           for (const update of rollbackUpdates) assertStoredChanges(token.actor?.items.get(String((update as {_id:string})._id)), update);
         }
       });
-      await actor.updateEmbeddedDocuments("Item", embeddedUpdates);
+      await actor.updateEmbeddedDocuments("Item", structuredClone(embeddedUpdates));
       for (const update of embeddedUpdates) assertStoredChanges(token.actor?.items.get(String((update as {_id:string})._id)), update);
     }
 
@@ -191,8 +191,8 @@ async function applyMookChangesUnlocked(changes: ApplyMookChanges): Promise<bool
       disposition: tokenDisposition,
       ...(changes.artwork ? {"texture.src": changes.artwork} : {}),
     };
-    rollbackActions.push(async () => {await updatableToken.update(oldTokenData);assertStoredChanges(token.document, oldTokenData);});
-    await updatableToken.update(tokenChanges);
+    rollbackActions.push(async () => {await updatableToken.update(structuredClone(oldTokenData));assertStoredChanges(token.document, oldTokenData);});
+    await updatableToken.update(structuredClone(tokenChanges));
     assertStoredChanges(token.document, tokenChanges);
     return nameChanged;
   } catch (error) {

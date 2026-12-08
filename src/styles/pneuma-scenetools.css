@@ -1,3 +1,5 @@
+@import url("./soundboard.css");
+
 .pneuma-scenetools { max-height: 70vh; overflow-y: auto; }
 .pneuma-scenetools > [data-error]:empty {display:none;}
 .pneuma-scenetools .form-group { margin: 6px 0; }
@@ -440,3 +442,21 @@
   margin: 0;
   padding-inline: 12px;
 }
+
+/* Scene compendium previews */
+.pvt-scene-preview { position:fixed; z-index:10000; pointer-events:none; width:min(420px, calc(100vw - 16px)); max-height:calc(100vh - 16px); overflow:hidden; padding:10px; box-sizing:border-box; border:1px solid #777; border-radius:5px; background:#202327; color:#eee; box-shadow:0 4px 18px #0009; }
+.pvt-scene-preview strong { display:block; margin-bottom:8px; }
+.pvt-scene-preview img { display:block; width:100%; max-height:min(300px, calc(100vh - 160px)); object-fit:contain; border:0; margin-bottom:8px; }
+.pvt-scene-preview div { white-space:pre-line; font-size:12px; line-height:1.5; }
+.pvt-scene-preview-info { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+.pvt-scene-image-popout { background:var(--pneuma-panel-background,rgba(12,14,18,.78)) !important; color:var(--pneuma-panel-color,#eee); border:var(--pneuma-panel-border,1px solid #ffffff38); }
+.pvt-scene-image-popout .window-header { background:transparent !important; color:inherit; }
+.pvt-scene-image-popout .window-content { background:transparent !important; color:inherit; padding:8px; }
+.pvt-scene-image-popout :is(form,figure,.image) { background-color:transparent !important; }
+.pvt-scene-image-popout :is(img,video) { object-fit:contain; max-width:100%; max-height:100%; }
+
+.application .pneuma-scene-panel-body { min-height: 0; overflow: auto; }
+.application:where(.pneuma-scene-window, :has(.pneuma-scene-panel-body)) :is(.sheet-footer, .pneuma-scene-save-footer, .ap-type-footer, .pneuma-mook-maker-form-actions, .hazard-popup > footer) { position: sticky; bottom: 0; z-index: 1; flex-shrink: 0; padding: 6px; background: var(--background, var(--color-cool-5, #20232a)); }
+
+#token-hud > .col.right > .pneuma-vehicle-controls {position:absolute;display:flex;flex-direction:column;align-items:center;justify-content:center;left:100%;right:auto;top:0;height:100%;width:100%;pointer-events:all;}
+#token-hud > .pneuma-vehicle-controls[data-hud-side="right"] {left:100%;right:auto;}

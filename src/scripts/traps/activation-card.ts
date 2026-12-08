@@ -1,5 +1,5 @@
 import {actionFormula} from "./model.js";
-import {escapeHTML as esc} from "../netarch/model.js";
+import {escapeHTML as esc} from "../escape-html.js";
 import type {TrapAction} from "./model.js";
 import type {Activation} from "./activation-state.js";
 function button(action: string, label: string): string {return `<button type="button" data-trap-action="${action}">${esc(label)}</button>`;}

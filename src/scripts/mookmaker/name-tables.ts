@@ -20,7 +20,7 @@ export async function ensureNameTables():Promise<void> {
     let table=game.tables?.find(table=>foundry.utils.getProperty(table,`flags.${MODULE_ID}.starterNameTable`)===definition.key);
     if(!table)table=await RollTable.create({name:definition.name,img:NAME_TABLE_ICON,folder:folder.id,formula:'1d5',replacement:true,displayRoll:false,
       flags:{[MODULE_ID]:{starterNameTable:definition.key}},
-      results:definition.entries.map((text,index)=>({type:CONST.TABLE_RESULT_TYPES.TEXT,text,weight:1,range:[index+1,index+1],drawn:false}))} as RollTable.CreateData);
+      results:definition.entries.map((description,index)=>({type:CONST.TABLE_RESULT_TYPES.TEXT,description,weight:1,range:[index+1,index+1],drawn:false}))} as RollTable.CreateData);
     if(!table)throw Error(`Could not create ${definition.name}.`);
     recipe.push({tableId:table.id!});
   }

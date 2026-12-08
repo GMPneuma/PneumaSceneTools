@@ -42,17 +42,17 @@ async function restore(scene: Scene, data: Row) {
   const extra = scene.tiles.filter(tile => !ids.has(tile.id)).map(tile => tile.id!);
   if (extra.length) await scene.deleteEmbeddedDocuments('Tile', extra);
   const missing = (data.tiles ?? []).filter((tile: Row) => !scene.tiles.some(existing => existing.id === tile._id));
-  if (missing.length) await scene.createEmbeddedDocuments('Tile', missing, {keepId:true});
+  if (missing.length) await scene.createEmbeddedDocuments('Tile', structuredClone(missing), {keepId:true});
   if (data.walls) {
     const current = (scene.toObject() as Row).walls ?? [];
     const wallIds = new Set(data.walls.map((wall:Row) => wall._id));
     const extraWalls = current.filter((wall:Row) => !wallIds.has(wall._id)).map((wall:Row) => wall._id);
     if (extraWalls.length) await scene.deleteEmbeddedDocuments('Wall',extraWalls);
     const missingWalls = data.walls.filter((wall:Row) => !current.some((existing:Row) => existing._id === wall._id));
-    if (missingWalls.length) await scene.createEmbeddedDocuments('Wall',missingWalls,{keepId:true});
+    if (missingWalls.length) await scene.createEmbeddedDocuments('Wall',structuredClone(missingWalls),{keepId:true});
   }
   // Replace objects so first-tile sizing flags and replaced tile data are restored exactly.
-  await scene.update(data as Scene.UpdateData, {autoReposition:false, recursive:false});
+  await scene.update(structuredClone(data) as Scene.UpdateData, {autoReposition:false, recursive:false});
   const {tiles, walls, ...rest} = data;
   assertStoredChanges(scene, rest);
   for (const tile of tiles ?? []) assertStoredChanges(scene.tiles.find(existing => existing.id === tile._id), tile);

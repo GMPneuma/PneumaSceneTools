@@ -47,27 +47,53 @@ function actorScenes(actor: Actor): Scene[] {
     scene.tokens.some(token => token.actor === actor || token.actor?.uuid === actor.uuid || (!actor.isToken && token.actorId === actor.id)));
 }
 export function registerRuntime():void {
-  Hooks.on("renderChatMessage",(message:ChatMessage,html:JQuery)=>{
-    if (!activation(message)) return;
-    html.find("[data-trap-message]").on("click",event=>{
-      event.preventDefault();
-      const id=(event.currentTarget as HTMLElement).dataset.trapMessage!;
-      ui.sidebar?.activateTab("chat");
-      const target=Array.from(document.querySelectorAll<HTMLElement>('#chat-log [data-message-id]')).find(element=>element.dataset.messageId===id);
-      if(!target){ui.notifications?.warn("That card is not loaded in chat. Scroll up in chat to load earlier messages.");return;}
-      target.scrollIntoView({behavior:"smooth",block:"center"});
-      target.animate([{outline:"2px solid currentColor"},{outline:"2px solid transparent"}],{duration:1500});
-    });
-    if (!hazardsAvailable()) {html.find("[data-trap-action]").prop("disabled",true).attr("title",HAZARD_DEPENDENCY_MESSAGE);return;}
-    html.find("[data-trap-action]").prop("disabled",!authority()).on("click",event=>{
-      event.preventDefault(); const action=(event.currentTarget as HTMLElement).dataset.trapAction!;
-      if (!isActivationAction(action)) return;
-      const revision=activation(message)!.revision;
-      html.find("[data-trap-action]").prop("disabled",true);
-      enqueue(async()=>{try{await resolve(message,action,revision);}finally{ui.chat?.updateMessage(message);}});
-    });
+  Hooks.on("renderChatMessageHTML",(message:ChatMessage,root:HTMLElement)=>{
+    const state=activation(message);
+    if (!state) return;
+    for (const link of root.querySelectorAll<HTMLButtonElement>("[data-trap-message]")) {
+      link.onclick=event=>{
+        event.preventDefault();
+        const selector='[data-message-id="'+CSS.escape(link.dataset.trapMessage!)+'"]';
+        const sidebar=ui.sidebar as unknown as {changeTab(tab:string,group:string):void};
+        sidebar?.changeTab("chat","primary");
+        const target=root.closest(".chat-log")?.querySelector<HTMLElement>(selector)
+          ?? document.querySelector<HTMLElement>(".chat-log "+selector);
+        if (!target) {ui.notifications?.warn("That card is not loaded in chat. Scroll up in chat to load earlier messages.");return;}
+        target.scrollIntoView({behavior:"smooth",block:"center"});
+        target.animate([{outline:"2px solid currentColor"},{outline:"2px solid transparent"}],{duration:1500});
+      };
+    }
+    const buttons=root.querySelectorAll<HTMLButtonElement>("[data-trap-action]");
+    const available=hazardsAvailable();
+    const enabled=available && authority();
+    for (const button of buttons) {
+      button.disabled=!enabled;
+      button.title=available ? "" : HAZARD_DEPENDENCY_MESSAGE;
+      button.onclick=event=>{
+        event.preventDefault();
+        const action=button.dataset.trapAction!;
+        if (button.disabled || !authority() || !isActivationAction(action)) return;
+        for (const control of buttons) control.disabled=true;
+        void enqueue(async()=>{try{await resolve(message,action,state.revision);}finally{ui.chat?.updateMessage(message);}});
+      };
+    }
   });
   if (!hazardsAvailable()) return;
+  const pendingLighting = new Set<Scene>();
+  // Foundry fires this after rebuilding light sources, including token and ambient lights.
+  Hooks.on("lightingRefresh", () => {
+    const scene = canvas.scene;
+    if (!authority() || !currentScene(scene) || pendingLighting.has(scene)) return;
+    pendingLighting.add(scene);
+    void enqueue(async () => {
+      pendingLighting.delete(scene);
+      if (!authority() || !currentScene(scene)) return;
+      for (const device of traps(scene)) {
+        const config = device.config;
+        if (config?.armed && !config.darkness && hasTrigger(config, "detect")) await scanCamera(device);
+      }
+    });
+  });
   Hooks.on("canvasReady",()=>{
     hitPoints.clear();
     for (const token of canvas.scene?.tokens??[]) {if(token.actor)hitPoints.set(token.actor.uuid,Number(foundry.utils.getProperty(token.actor,"system.derivedStats.hp.value")));}

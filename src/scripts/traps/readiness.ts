@@ -1,5 +1,5 @@
 import { MODULE_ID } from "../settings.js";
-import { accessPointTypes } from "../netarch/types.js";
+
 import { triggerRegion, findHazard, type Hazard } from "./records.js";
 import { hazardActorTemplates } from "./actors.js";
 import { hasTrigger, type TrapConfig } from "./model.js";
@@ -36,8 +36,7 @@ export function validateHazardReadiness(t: TrapConfig, d: Hazard): HazardIssue[]
     issue("Configure the camera actor and detection range.", "deviceId");
   if (!t.actions.length)
     issue("Add an effect.", "actions");
-  if (t.apType && !accessPointTypes().some(a => a.id === t.apType))
-    issue("Choose an available access point type.", "apType");
+
   for (const [i, a] of t.actions.entries()) {
     const prefix = `Effect ${i + 1}: `;
     if (a.kind === "triggerHazard" && (!a.hazardId || a.hazardId === d.id || !findHazard(scene, a.hazardId)))

@@ -1,3 +1,4 @@
+import {prepareWindowPage} from './v13-window-fixture.mjs';
 import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
 import {resolve} from "node:path";
@@ -5,6 +6,7 @@ const {chromium}=await import(process.env.PNEUMA_PLAYWRIGHT_MODULE||"playwright"
 const browser = await chromium.launch({headless: true, channel:process.env.PNEUMA_BROWSER_CHANNEL});
 try {
   const page = await browser.newPage();
+  await prepareWindowPage(page);
   await page.route("https://artwork.test/**", async route => {
     const path = new URL(route.request().url()).pathname.replace("/modules/pneuma-scenetools/", "/");
     if(path === "/sample.svg") return route.fulfill({contentType:"image/svg+xml",body:'<svg xmlns="http://www.w3.org/2000/svg" width="200" height="300"><rect width="200" height="300" fill="gray"/></svg>'});
@@ -31,7 +33,7 @@ try {
     Handlebars.registerHelper("eq",(a,b)=>a===b);
     const module=await import("/scripts/token-artwork.js");module.registerArtworkSettings();
     window.mookForm=new Menus.mookArtworkMenu();window.form=new Menus.vehicleArtworkMenu();document.body.innerHTML=Handlebars.compile(template)(form.getData());
-    form.element=[document.querySelector("form")];form.activateListeners(form.element);
+    form.element=document.body;form.bindContent([document.querySelector("form")]);
   },template);
 
   assert.equal(await page.locator('.artwork-entry').count(),24);
@@ -69,11 +71,11 @@ try {
   await page.evaluate(()=>pendingBrowse[0]({files:['/sample.svg']}));assert.equal(await page.locator('.vehicle-seat-image').isVisible(),false);
   assert.equal(await page.locator('.artwork-entry.selected .artwork-entry-thumbnail').count(),0);
   await page.evaluate(()=>{FilePicker.browse=async()=>({files:['/sample.svg']});});await page.locator('[data-field="folder"]').fill('tokens/category-0');await page.waitForSelector('.vehicle-seat-marker');
-  await page.evaluate(()=>form._updateObject());assert.equal(await page.evaluate(()=>saved.length),48);assert.equal(await page.evaluate(()=>saved.find(row=>row.name==='Cars').seatLayout.seats[0].name),'Driver');assert.equal(await page.evaluate(()=>saved.find(row=>row.name==='Cars').scale),.75);assert.equal(await page.evaluate(()=>saved.find(row=>row.name==='Cars').width),3);
+  await page.evaluate(()=>form.saveForm());assert.equal(await page.evaluate(()=>saved.length),48);assert.equal(await page.evaluate(()=>saved.find(row=>row.name==='Cars').seatLayout.seats[0].name),'Driver');assert.equal(await page.evaluate(()=>saved.find(row=>row.name==='Cars').scale),.75);assert.equal(await page.evaluate(()=>saved.find(row=>row.name==='Cars').width),3);
   assert.equal(await page.evaluate(()=>formClosed),true);assert.equal(await page.evaluate(()=>window.error),undefined);
   await page.evaluate(template=>{
     window.vehicleSaved=JSON.stringify(saved.filter(row=>row.kind==='vehicle'));
-    document.body.innerHTML=Handlebars.compile(template)(mookForm.getData());mookForm.element=[document.querySelector('form')];mookForm.activateListeners(mookForm.element);
+    document.body.innerHTML=Handlebars.compile(template)(mookForm.getData());mookForm.element=document.body;mookForm.bindContent([document.querySelector('form')]);
   },template);
   assert.equal(await page.locator('.artwork-entry').count(),24);
   assert.equal(await page.locator('[data-field="kind"], [data-filter]').count(),0);
@@ -85,13 +87,13 @@ try {
   await page.locator('[data-field="name"]').fill('Street Mooks');
   await page.locator('[data-action="add"]').click();await page.locator('[data-field="name"]').fill('Corporate Mooks');await page.locator('[data-action="browse"]').click();await page.waitForFunction(()=>document.querySelector('[data-field="folder"]').value==='tokens/ncpd');
   await page.waitForSelector('.vehicle-seat-image:not([hidden])');await page.screenshot({path:'docs/mook-artwork-manager-preview.png'});
-  await page.evaluate(()=>mookForm._updateObject());
+  await page.evaluate(()=>mookForm.saveForm());
   assert.equal(await page.evaluate(()=>saved.filter(row=>row.kind==='mook').length),25);
   assert.equal(await page.evaluate(()=>saved.some(row=>row.name==='Corporate Mooks' && row.kind==='mook')),true);
   assert.equal(await page.evaluate(()=>JSON.stringify(saved.filter(row=>row.kind==='vehicle'))===vehicleSaved),true,'Saving previously opened Mook dialog retains new vehicle edits');
   assert.equal(await page.evaluate(()=>saved.some(row=>row.name==='Street Mooks')),true);
   await page.evaluate(async()=>{
-    FilePicker.prototype.activateListeners=function() {};
+    FilePicker.prototype._onRender=function() {};
     FilePicker.prototype.setPosition=function() {};
     FilePicker.prototype.close=async function() {};
     const {ArtworkFolderPicker}=await import('/scripts/artwork-folder-picker.js');
@@ -99,7 +101,7 @@ try {
     folderPicker.activeSource='data';folderPicker.target='tokens/cars';
     window.folderRequests=[];FilePicker.browse=async(source,target)=>{folderRequests.push({source,target});return {files:['/sample.svg','notes.txt']};};
     const root=document.createElement('div');root.className='test-folder-picker';root.innerHTML='<div class="filepicker-body"></div><button type="button">Select folder</button>';document.body.append(root);
-    folderPicker.activateListeners([root]);
+    folderPicker.element=root;await folderPicker._onRender({},{});
   });
   await page.waitForSelector('.pneuma-folder-artwork img');
   assert.equal(await page.locator('.pneuma-folder-artwork img').count(),1);
@@ -107,7 +109,7 @@ try {
   await page.locator('.pneuma-folder-artwork img').click();
   assert.equal(await page.evaluate(()=>folderPicker.target),'tokens/cars','Clicking a preview does not select an image');
   assert.equal(await page.locator('.pneuma-folder-artwork .file, .pneuma-folder-artwork input').count(),0);
-  await page.evaluate(()=>{FilePicker.browse=async()=>({files:[]});folderPicker.target='tokens/empty';folderPicker.activateListeners([document.querySelector('.test-folder-picker')]);});
+  await page.evaluate(()=>{FilePicker.browse=async()=>({files:[]});folderPicker.target='tokens/empty';folderPicker._onRender({},{});});
   await page.waitForFunction(()=>document.querySelector('.pneuma-folder-artwork [role="status"]').textContent==='No images in this folder.');
   assert.equal(await page.locator('.pneuma-folder-artwork img').count(),0);
   await page.evaluate(()=>folderPicker.close());

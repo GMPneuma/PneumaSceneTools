@@ -1,3 +1,4 @@
+import {prepareWindowPage} from './v13-window-fixture.mjs';
 import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
 import {resolve} from "node:path";
@@ -5,6 +6,7 @@ const {chromium}=await import(process.env.PNEUMA_PLAYWRIGHT_MODULE ?? "playwrigh
 const browser=await chromium.launch({headless:true,...(process.env.PNEUMA_BROWSER_CHANNEL?{channel:process.env.PNEUMA_BROWSER_CHANNEL}:{})});
 try {
   const page=await browser.newPage(),errors=[];
+  await prepareWindowPage(page);
   page.on("pageerror",error=>errors.push(error.message));
   await page.route("https://scene.test/**",async route=>{
     const path=new URL(route.request().url()).pathname.slice(1);
@@ -31,16 +33,17 @@ try {
         static once(name,callback){this.on(name,callback)}
         static async fire(name,...args){for(const callback of this.events.get(name)??[])await callback(...args)}
       }
-      const foundry={data:{fields:{ColorField:class{}},regionBehaviors:{RegionBehaviorType:class{}}},utils:{randomID:()=>crypto.randomUUID(),mergeObject:(a,b)=>({...a,...b}),getProperty:(object,path)=>path.split('.').reduce((value,key)=>value?.[key],object),getRoute:path=>'/'+path}};
+      window.foundry={helpers:{interaction:{KeyboardManager:{MODIFIER_KEYS:{ALT:'Alt',SHIFT:'Shift'}}}},data:{fields:{ColorField:class{}},regionBehaviors:{RegionBehaviorType:class{}}},utils:{randomID:()=>crypto.randomUUID(),mergeObject:(a,b)=>({...a,...b}),getProperty:(object,path)=>path.split('.').reduce((value,key)=>value?.[key],object),getRoute:path=>'/'+path}};
       const notices=[];
       const ui={scenes:{element:[document.querySelector('#scenes')]},notifications:{info(){},warn(){},error(message){notices.push(message)}}};
       const canvas={ready:false};
-      const CONFIG={RegionBehavior:{dataModels:{}}};
+      const CONFIG={PlaylistSound:{documentClass:class {sync(){}}},RegionBehavior:{dataModels:{}}};
       const CONST={TABLE_RESULT_TYPES:{TEXT:0},REGION_VISIBILITY:{GAMEMASTER:1},REGION_EVENTS:{TOKEN_ENTER:"tokenEnter",TOKEN_EXIT:"tokenExit",TOKEN_MOVE:"tokenMove",TOKEN_TURN_START:"tokenTurnStart",TOKEN_TURN_END:"tokenTurnEnd"},TOKEN_DISPLAY_MODES:{OWNER_HOVER:20,NONE:0}};
+      window.foundry.applications.handlebars.loadTemplates=async paths=>Promise.all(paths.map(path=>fetch(path).then(response=>response.text())));
       const values=new Map();
-      const game={system:{id:'cyberpunk-red-core'},release:{generation:12},user:{id:'gm',isGM:true},users:{activeGM:{id:'gm'}},documentTypes:{Actor:['character','container']},tables:new Collection(),folders:new Collection(),actors:new Collection(),modules:new Map([['pneuma-scenetools',{}]]),i18n:{localize:key=>key},settings:{
+      const game={keybindings:{register(){}},system:{id:'cyberpunk-red-core'},release:{generation:13},user:{id:'gm',isGM:true},users:{activeGM:{id:'gm'}},documentTypes:{Actor:['character','container']},tables:new Collection(),folders:new Collection(),actors:new Collection(),modules:new Map([['pneuma-scenetools',{}]]),i18n:{localize:key=>key},settings:{
         set:async(scope,key,value)=>values.set(key,value),register:(scope,key,config)=>values.set(key,config.default),get:(scope,key)=>values.get(key),
-        registerMenu(scope,key,config){if(!(config.type.prototype instanceof FormApplication))throw Error('Invalid native menu class')}
+        registerMenu(scope,key,config){if(!(config.type.prototype instanceof foundry.applications.api.ApplicationV2))throw Error('Invalid native menu class')}
       }};
       class Folder {
         static async create(data){const folder=new this();Object.assign(folder,data,{id:'folder-'+game.folders.size,folder:game.folders.get(data.folder)??null});game.folders.set(folder.id,folder);return folder}
@@ -65,11 +68,11 @@ try {
   await page.addStyleTag({content:await readFile('dist/styles/pneuma-scenetools.css','utf8')});
   const state=await page.evaluate(async()=>{
     if(globalThis.FormApplication!==undefined||globalThis.Hooks!==undefined)throw Error('Fixture must use lexical Foundry globals');
-    await Promise.all(["main.js","mookmaker/entry.js","netarch/entry.js"].map(path=>import('/modules/pneuma-scenetools/scripts/'+path).catch(error=>notices.push(error.message))));
-    await Hooks.fire('init');await Hooks.fire('ready');await Hooks.fire('renderSceneDirectory',{},[document.querySelector('#scenes')]);
-    return {notices,folders:[...game.folders].map(folder=>folder.name),sceneFolders:[...game.folders].filter(folder=>folder.type==='Scene').map(folder=>({id:folder.id,name:folder.name,parent:folder.folder?.id??null})),actors:game.actors.size,button:document.querySelectorAll('.pneuma-scene-create').length,api:Boolean(game.modules.get('pneuma-scenetools').api)};
+    await Promise.all(["main.js","mookmaker/entry.js"].map(path=>import('/modules/pneuma-scenetools/scripts/'+path).catch(error=>notices.push(error.message))));
+    await Hooks.fire('init');await Hooks.fire('ready');await Hooks.fire('renderSceneDirectory',{},document.querySelector('#scenes'));
+    return {notices,soundboard:values.has('soundboardEnabled'),previews:values.has('scenePreviewsEnabled'),folders:[...game.folders].map(folder=>folder.name),sceneFolders:[...game.folders].filter(folder=>folder.type==='Scene').map(folder=>({id:folder.id,name:folder.name,parent:folder.folder?.id??null})),actors:game.actors.size,button:document.querySelectorAll('.pneuma-scene-create').length,api:Boolean(game.modules.get('pneuma-scenetools').api)};
   });
-  assert.deepEqual(errors,[]);assert.deepEqual(state.notices,[]);assert.equal(state.api,true);assert.equal(state.button,1);assert.equal(state.actors,9);
+  assert.deepEqual(errors,[]);assert.deepEqual(state.notices,[]);assert.equal(state.api,true);assert.equal(state.soundboard,true);assert.equal(state.previews,true);assert.equal(state.button,1);assert.equal(state.actors,9);
   assert.deepEqual(await page.locator('.pneuma-scene-tools-row button').allTextContents(),[' Import',' Modular']);
   assert.equal(await page.locator('.pneuma-scene-create .fa-file-import').count(),1);
   assert.equal(await page.locator('.pneuma-modular-open .fa-person-digging').count(),1);
@@ -80,7 +83,7 @@ try {
   assert.equal(positions[0].y,positions[1].y);assert.ok(positions[1].x>=positions[0].x+positions[0].width);
   const buttonStyles=await page.locator('.directory-header .action-buttons button').evaluateAll(buttons=>buttons.map(button=>{const s=getComputedStyle(button);return [s.height,s.lineHeight,s.margin,s.padding,s.fontFamily,s.fontSize,s.color,s.backgroundColor,s.border];}));
   assert.deepEqual(buttonStyles[2],buttonStyles[0]);assert.deepEqual(buttonStyles[3],buttonStyles[1]);
-  await page.evaluate(()=>Hooks.fire('renderSceneDirectory',{},[document.querySelector('#scenes')]));
+  await page.evaluate(()=>Hooks.fire('renderSceneDirectory',{},document.querySelector('#scenes')));
   assert.equal(await page.locator('.pneuma-scene-tools-row').count(),1);
   assert.deepEqual(new Set(state.folders),new Set(['SceneTools','Imported Scenes','MookMaker Templates','MookMaker Promoted Actors','Vehicle Templates','NetArchAPs','Hazard Actor Templates','Mook Names']));
   assert.equal(await page.evaluate(()=>game.tables.size),3);
@@ -91,7 +94,7 @@ try {
     await page.route("**/scripts/"+failed,route=>route.fulfill({contentType:"text/javascript",body:"throw Error('Simulated feature load failure')"}));
     await page.reload();
     const isolated=await page.evaluate(async()=>{
-      await Promise.all(["main.js","mookmaker/entry.js","netarch/entry.js"].map(path=>import('/modules/pneuma-scenetools/scripts/'+path).catch(error=>notices.push(error.message))));await Hooks.fire('init');await Hooks.fire('ready');
+      await Promise.all(["main.js","mookmaker/entry.js"].map(path=>import('/modules/pneuma-scenetools/scripts/'+path).catch(error=>notices.push(error.message))));await Hooks.fire('init');await Hooks.fire('ready');
       return {actors:game.actors.size,notices,api:Object.keys(game.modules.get('pneuma-scenetools').api),button:document.querySelectorAll('.pneuma-scene-create').length};
     });
     assert.equal(isolated.actors,failed.startsWith("mookmaker")?7:8);

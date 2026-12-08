@@ -2,11 +2,11 @@
 
 ## Scope
 
-Implement only user-authorized workflows. SceneTools includes Quick Scene Importer, MookMaker, and NetArch Scanner; importing their existing functionality does not authorize unrelated features.
+Implement only user-authorized workflows. SceneTools includes Quick Scene Importer and MookMaker; importing their existing functionality does not authorize unrelated features.
 
 ## In-world folders
 
-All module-created world folders belong under a document-type-specific `SceneTools` root. Use the shared helper in `src/scripts/world-folders.ts` to create or reuse roots and child folders. Scenes use `SceneTools/Imported Scenes`; Actors use `SceneTools/MookMaker Templates`, `SceneTools/MookMaker Promoted Actors`, and `SceneTools/NetArchAPs`. Future world Items and other documents use the same root convention for their own document type. Embedded Items remain inside their Actor.
+All module-created world folders belong under a document-type-specific `SceneTools` root. Use the shared helper in `src/scripts/world-folders.ts` to create or reuse roots and child folders. Scenes use `SceneTools/Imported Scenes`; Actors use `SceneTools/MookMaker Templates`, `SceneTools/MookMaker Promoted Actors`. Future world Items and other documents use the same root convention for their own document type. Embedded Items remain inside their Actor.
 
 All runtime assets, settings, flags, hooks, and public APIs use module id `pneuma-scenetools`. Preserve feature-specific CSS/localization names where they are identifiers, rather than module paths.
 
@@ -33,5 +33,5 @@ Be factual and concise. Never imply personal firsthand experience or anthropomor
 
 ## Version branches and releases
 
-Maintain Foundry v12 on main and develop v13 on foundry-v13, using the separate D:/Git/PneumaSceneTools-v12 and D:/Git/PneumaSceneTools-v13 folders. Preserve the existing releases/latest/download/module.json feed for v12. V13 releases must use a separate persistent manifest URL in both the update feed and packaged module, and be prereleases with make_latest=false until explicitly approved for launch. Publish matching assets before updating a manifest. This branch split alone does not establish v13 compatibility; only change compatibility after migration and validation. Selectively port v12 fixes into foundry-v13. Never merge the v13 migration into main while main maintains v12.
+Maintain Foundry v12 on main and develop v13 on foundry-v13, using the separate D:/Git/PneumaSceneTools-v12 and D:/Git/PneumaSceneTools-v13 folders. Foundry v13 builds use 2.x module versions. Preserve the existing releases/latest/download/module.json feed for v12. V13 releases must use a separate persistent manifest URL in both the update feed and packaged module, and be prereleases with make_latest=false until explicitly approved for launch. Publish matching assets before updating a manifest. This branch split alone does not establish v13 compatibility; only change compatibility after migration and validation. Selectively port v12 fixes into foundry-v13. Never merge the v13 migration into main while main maintains v12.
 

@@ -1,12 +1,13 @@
+import {NativeFilePicker} from "./file-picker.js";
 import {bounded} from "./io.js";
 
 /** Keep native folder selection and navigation; artwork below is preview-only. */
-export class ArtworkFolderPicker extends FilePicker {
+export class ArtworkFolderPicker extends NativeFilePicker {
   private previewRequest = 0;
 
-  override activateListeners(html: JQuery): void {
-    super.activateListeners(html);
-    const root = html[0]!;
+  protected override async _onRender(context: object, renderOptions: object) {
+    await super._onRender(context, renderOptions);
+    const root = this.element;
     root.querySelector('.pneuma-folder-artwork')?.remove();
     const preview = document.createElement('section');
     preview.className = 'pneuma-folder-artwork';
@@ -20,7 +21,7 @@ export class ArtworkFolderPicker extends FilePicker {
     const request = ++this.previewRequest;
     const options: FilePicker.BrowseOptions = {};
     if (this.activeSource === 's3') options.bucket = this.sources.s3?.bucket;
-    void bounded(FilePicker.browse(this.activeSource, this.target, options), new AbortController().signal).then(result => {
+    void bounded(NativeFilePicker.browse(this.activeSource, this.target, options), new AbortController().signal).then(result => {
       if (request !== this.previewRequest) return;
       const files = result.files.filter(path => /\.(?:avif|bmp|gif|jpe?g|png|svg|webp)(?:[?#].*)?$/i.test(path));
       status.textContent = files.length ? `${files.length} images. Preview only.` : 'No images in this folder.';
@@ -36,8 +37,8 @@ export class ArtworkFolderPicker extends FilePicker {
     }).catch(error => {if (request === this.previewRequest) status.textContent = `Cannot preview artwork: ${String(error)}`;});
   }
 
-  override async close(options?: Application.CloseOptions): Promise<void> {
+  override async close(options?: {animate?:boolean}): Promise<this> {
     this.previewRequest++;
-    await super.close(options);
+    return super.close(options);
   }
 }

@@ -1,8 +1,8 @@
 {
   "id": "pneuma-scenetools",
   "title": "Pneuma's Scene Tools",
-  "description": "Scene importing, modular maps, POIs, patrols, vehicles, hazards, MookMaker, and access point tools for Cyberpunk RED in Foundry VTT.",
-  "version": "1.0.1",
+  "description": "Scene importing, modular maps, POIs, patrols, vehicles, hazards, and MookMaker for Cyberpunk RED in Foundry VTT.",
+  "version": "2.0.0",
   "socket": true,
   "authors": [
     {
@@ -10,9 +10,8 @@
     }
   ],
   "compatibility": {
-    "minimum": "12",
-    "verified": "12.343",
-    "maximum": "12"
+    "minimum": "13",
+    "maximum": "13"
   },
   "relationships": {
     "systems": [
@@ -35,16 +34,14 @@
   },
   "esmodules": [
     "scripts/main.js",
-    "scripts/mookmaker/entry.js",
-    "scripts/netarch/entry.js"
+    "scripts/mookmaker/entry.js"
   ],
   "styles": [
     "styles/modular-creator.css",
     "styles/traps.css",
     "styles/map-pins.css",
     "styles/pneuma-scenetools.css",
-    "styles/mookmaker.css",
-    "styles/scanner.css"
+    "styles/mookmaker.css"
   ],
   "languages": [
     {
@@ -54,6 +51,6 @@
     }
   ],
   "url": "https://github.com/GMPneuma/PneumaSceneTools",
-  "manifest": "https://github.com/GMPneuma/PneumaSceneTools/releases/latest/download/module.json",
-  "download": "https://github.com/GMPneuma/PneumaSceneTools/releases/download/v1.0.1/pneuma-scenetools.zip"
+  "manifest": "https://raw.githubusercontent.com/GMPneuma/PneumaSceneTools/foundry-v13-feed/module.json",
+  "download": "https://github.com/GMPneuma/PneumaSceneTools/releases/download/v2.0.0/pneuma-scenetools.zip"
 }

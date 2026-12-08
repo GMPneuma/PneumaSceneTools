@@ -1,3 +1,4 @@
+import {NativeFilePicker} from "./file-picker.js";
 import {basename, type ImportFile} from "./scene-data.js";
 import {isMedia, isOverlay, isVideo, mapIdentity, mediaForImport, nameScore, rankImports, type ScenePlan} from "./matching.js";
 
@@ -60,7 +61,7 @@ export function setupSelection(root: HTMLElement, selection: Selection, map: str
   root.addEventListener("change", validate); validate();
   root.querySelectorAll<HTMLButtonElement>("[data-map-picker]").forEach(button => button.addEventListener("click", () => {
     const select = form.querySelector<HTMLSelectElement>(`[name="${button.dataset.mapPicker}"]`)!;
-    new FilePicker({type: button.dataset.mapPicker!.startsWith("animated") ? "video" : "image", current: select.value, callback: path => {
+    new NativeFilePicker({type: button.dataset.mapPicker!.startsWith("animated") ? "video" : "image", current: select.value, callback: path => {
       select.add(new Option(basename(path), path, true, true));
       form.querySelector<HTMLInputElement>(`[name="import-${button.dataset.mapPicker}"]`)!.checked = true;
       validate();

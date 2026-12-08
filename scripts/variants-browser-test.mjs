@@ -1,10 +1,26 @@
-import {execFileSync} from "node:child_process";
 import assert from "node:assert/strict";
 import {fixture} from "./browser-fixture.mjs";
 const {chromium}=await import(process.env.PNEUMA_PLAYWRIGHT_MODULE??"playwright");
 const browser=await chromium.launch({headless:true,...(process.env.PNEUMA_BROWSER_CHANNEL?{channel:process.env.PNEUMA_BROWSER_CHANNEL}:{})});
 try {
-  const video=execFileSync("ffmpeg",["-hide_banner","-loglevel","error","-f","lavfi","-i","color=c=gray:s=160x120:r=5","-t","0.6","-c:v","libvpx","-f","webm","pipe:1"],{maxBuffer:1024*1024});
+  const mediaPage = await browser.newPage();
+  const video = Buffer.from(await mediaPage.evaluate(async () => {
+    const canvas = document.createElement("canvas");
+    canvas.width = 160; canvas.height = 120;
+    const context = canvas.getContext("2d");
+    const stream = canvas.captureStream(5);
+    const recorder = new MediaRecorder(stream, {mimeType: "video/webm;codecs=vp8"});
+    const chunks = [];
+    recorder.ondataavailable = event => chunks.push(event.data);
+    const stopped = new Promise(resolve => recorder.onstop = resolve);
+    recorder.start();
+    context.fillStyle = "gray"; context.fillRect(0, 0, canvas.width, canvas.height);
+    await new Promise(resolve => setTimeout(resolve, 300));
+    recorder.stop(); await stopped;
+    for (const track of stream.getTracks()) track.stop();
+    return Array.from(new Uint8Array(await new Blob(chunks).arrayBuffer()));
+  }));
+  await mediaPage.close();
   const image=n=>`maps/SOL-CorporateEateryInt-Map${n}-128px-4k.webp`,animated=n=>`maps/SOL-CorporateEateryInt-Map${n}-128px-VTT4k.webm`;
   const json=n=>`maps/FoundryScenes/fvtt-Scene-corporate-eatery-interior-floor-${n}.json`;
   const imports=Object.fromEntries([1,2].map(n=>[json(n),{name:`Corporate Eatery Interior Floor ${n}`,width:4000,height:3000,background:{src:image(n)},grid:{type:1,size:128,distance:2,units:"m"},walls:[{c:[n,0,n+10,10]}],lights:[]} ]));

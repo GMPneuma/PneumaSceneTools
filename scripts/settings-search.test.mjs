@@ -3,7 +3,7 @@ import {readFile} from 'node:fs/promises';
 import {execFileSync} from 'node:child_process';
 import {test} from 'node:test';
 import ts from 'typescript';
-const config={"file":"src/scripts/settings-layout.ts","fn":"groupFeatureSettings","keys":["defaultGrid","mapPinDefaultsMenu","revealStyle","visionRadius"],"extra":"src/scripts/netarch/settings.ts"};
+const config={"file":"src/scripts/settings-layout.ts","fn":"groupFeatureSettings","keys":["defaultGrid","mapPinDefaultsMenu"]};
 const root=new URL('../',import.meta.url);
 const nativePath=process.env.PNEUMA_FOUNDRY_SOURCE;
 test('grouped settings retain native v12 search categories, hints and reset',{skip:!nativePath},async()=>{

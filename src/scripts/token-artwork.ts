@@ -1,3 +1,4 @@
+import {choiceDialog, SceneWindow} from "./scene-window.js";
 import {MODULE_ID} from "./settings.js";
 import {defaultNameRecipe,editNameRecipe,validateNameRecipe,type NameRecipe} from './mookmaker/names.js';
 import {snapSeatPosition, validateSeatLayout, type SeatLayout} from "./vehicle-seats-model.js";
@@ -38,20 +39,18 @@ declare global {
   interface SettingConfig { "pneuma-scenetools.tokenArtworkCategories": ArtworkCategory[] }
 }
 
-class ArtworkCategoriesForm extends FormApplication {
+class ArtworkCategoriesForm extends SceneWindow {
   private rows: ArtworkCategory[];
   private selected = 0;
   private previewObserver?: ResizeObserver;
   private thumbnailObserver?: IntersectionObserver;
   private artworkGeneration = 0;
-  override async close(options?: Application.CloseOptions): Promise<void> {this.artworkGeneration++;this.thumbnailObserver?.disconnect();this.previewObserver?.disconnect();await super.close(options);}
+  override async close(options?: {animate?: boolean}): Promise<this> {this.artworkGeneration++;this.thumbnailObserver?.disconnect();this.previewObserver?.disconnect();return super.close(options);}
   constructor(private readonly kind: SpawnKind) {super({});this.rows = structuredClone(artworkCategories(kind));}
-  static override get defaultOptions(): FormApplication.Options {
-    return {...super.defaultOptions, title: "Token Artwork Categories", template: `modules/${MODULE_ID}/templates/token-artwork.hbs`, width: 1000, height: 620, resizable: true, closeOnSubmit: false};
-  }
+  static override DEFAULT_OPTIONS: typeof foundry.applications.api.ApplicationV2.DEFAULT_OPTIONS = {window: {title: "Token Artwork Categories", resizable: true}, position: {width: 1000, height: 620}};
+  static override PARTS = {body: {template: `modules/${MODULE_ID}/templates/token-artwork.hbs`}};
   override getData() {return {};}
-  override activateListeners(html: JQuery): void {
-    super.activateListeners(html);
+  protected override bindContent(html: JQuery): void {
     const root = html[0]!, list = root.querySelector<HTMLElement>(".artwork-list")!;
     const editor = root.querySelector<HTMLFieldSetElement>(".artwork-editor")!;
     const search = root.querySelector<HTMLInputElement>('[data-search]')!;
@@ -238,7 +237,7 @@ class ArtworkCategoriesForm extends FormApplication {
     });
     refresh();
   }
-  protected override async _updateObject(): Promise<void> {
+  protected override async saveForm(): Promise<void> {
     try {
       if (!game.user?.isGM) throw new Error("Only GMs can configure artwork categories.");
       const updated = normalizeCategories(this.rows);
@@ -246,18 +245,18 @@ class ArtworkCategoriesForm extends FormApplication {
       const other = artworkCategories().filter(row => row.kind !== this.kind);
       await game.settings!.set(MODULE_ID, "tokenArtworkCategories", [...other, ...updated]);
       await this.close();
-    } catch (error) {this.element[0]!.querySelector('[role="alert"]')!.textContent = String(error);}
+    } catch (error) {this.element.querySelector('[role="alert"]')!.textContent = String(error);}
   }
 }
 
 class MookArtworkForm extends ArtworkCategoriesForm {
   constructor() {super("mook");}
-  static override get defaultOptions(): FormApplication.Options {return {...super.defaultOptions, title: "Mook Artwork"};}
+  static override DEFAULT_OPTIONS: typeof foundry.applications.api.ApplicationV2.DEFAULT_OPTIONS = {window: {title: "Mook Artwork"}};
 }
 
 class VehicleArtworkForm extends ArtworkCategoriesForm {
   constructor() {super("vehicle");}
-  static override get defaultOptions(): FormApplication.Options {return {...super.defaultOptions, title: "Vehicle Artwork"};}
+  static override DEFAULT_OPTIONS: typeof foundry.applications.api.ApplicationV2.DEFAULT_OPTIONS = {window: {title: "Vehicle Artwork"}};
 }
 
 export function registerArtworkSettings(): void {
@@ -269,7 +268,7 @@ export function registerArtworkSettings(): void {
 export function chooseArtworkCategory(kind: SpawnKind, rows: ArtworkCategory[]): Promise<ArtworkCategory | null> {
   const escape = (value: string) => value.replace(/[&<>"']/g, char => ({"&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;"})[char]!);
   return new Promise(resolve => {
-    new Dialog({title: kind === "mook" ? "What kind of Mook is this?" : "What kind of vehicle is this?",
+    choiceDialog({title: kind === "mook" ? "What kind of Mook is this?" : "What kind of vehicle is this?",
       content: `<form><div class="form-group"><label>Category</label><select name="category">${rows.map((row, i) => `<option value="${i}">${escape(row.name)}</option>`).join("")}</select></div></form>`,
       buttons: {spawn: {label: "Spawn", callback: html => resolve(rows[Number((html as JQuery).find('[name="category"]').val())] ?? null)}, cancel: {label: "Cancel", callback: () => resolve(null)}},
       default: "spawn", close: () => resolve(null),

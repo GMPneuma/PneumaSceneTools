@@ -1,3 +1,4 @@
+import {prepareWindowPage} from './v13-window-fixture.mjs';
 import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
 import {resolve} from "node:path";
@@ -6,6 +7,7 @@ import {chromium} from "playwright";
 const browser=await chromium.launch({headless:true,channel:process.env.PNEUMA_BROWSER_CHANNEL});
 try {
   const page=await browser.newPage({viewport:{width:1000,height:800}}),errors=[];
+  await prepareWindowPage(page);
   page.on("pageerror",error=>errors.push(error.message));
   await page.route("https://vehicle.test/**",async route=>{
     const path=new URL(route.request().url()).pathname.replace(/^\/modules\/pneuma-scenetools\//,"");
@@ -62,8 +64,8 @@ try {
       document.querySelector("#vehicle").style.transform=`rotate(${token.rotation}deg)`;};paint();
     const runtime=await import("/modules/pneuma-scenetools/scripts/vehicle-rotation.js");runtime.registerVehicleRotation();
     window.hud={object:{document:token}};
-    Hooks.fire("renderTokenHUD",hud,$(document.querySelector("#token-hud")));
-    Hooks.fire("renderTokenHUD",hud,$(document.querySelector("#token-hud")));
+    Hooks.fire("renderTokenHUD",hud,document.querySelector("#token-hud"));
+    Hooks.fire("renderTokenHUD",hud,document.querySelector("#token-hud"));
   });
   assert.equal(await page.locator(".pneuma-vehicle-rotation").count(),0);
   await page.evaluate(async()=>token.update({rotation:token.rotation+15}));await page.waitForFunction(()=>token.rotation===15);
@@ -102,7 +104,7 @@ try {
   assert.equal(await page.evaluate(()=>["updateToken","deleteToken","canvasTearDown"].reduce((count,key)=>count+(Hooks.events.get(key)?.length??0),0)),0);
   await page.evaluate(()=>{
     token.parent.grid.type=1;Object.assign(token,{x:100,y:200,width:2,height:3,rotation:0});paint();
-    document.querySelector(".pneuma-vehicle-rotation")?.remove();Hooks.fire("renderTokenHUD",hud,$(document.querySelector("#token-hud")));
+    document.querySelector(".pneuma-vehicle-rotation")?.remove();Hooks.fire("renderTokenHUD",hud,document.querySelector("#token-hud"));
   });
   assert.equal(await page.locator('[data-action="pivot"]').count(),0);
   for(const [angle,width,height] of [[15,2,3],[30,2,3],[45,3,3],[60,3,2],[75,3,2],[90,3,2]]) {
@@ -110,7 +112,7 @@ try {
     assert.deepEqual(await page.evaluate(()=>({x:token.x,y:token.y,width:token.width,height:token.height})),{x:100,y:200,width,height});
     assert.deepEqual(await page.evaluate(()=>({width:token.object.mesh.width,height:token.object.mesh.height})),artwork);
   }
-  await page.evaluate(()=>{document.querySelector(".pneuma-vehicle-rotation")?.remove();token.flags={};Hooks.fire("renderTokenHUD",hud,$(document.querySelector("#token-hud")));});
+  await page.evaluate(()=>{document.querySelector(".pneuma-vehicle-rotation")?.remove();token.flags={};Hooks.fire("renderTokenHUD",hud,document.querySelector("#token-hud"));});
   assert.equal(await page.locator(".pneuma-vehicle-rotation").count(),0);
   assert.deepEqual(errors,[]);assert.deepEqual(await page.evaluate(()=>notices),[]);
   console.log("Vehicle rotation browser fixture passed: no rotation HUD buttons, native turns, pivot preview, cancel, save/retry, center rotation, footprint cutoffs, constant rendered artwork size, and marker/hook cleanup.");
