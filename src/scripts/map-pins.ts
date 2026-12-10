@@ -469,7 +469,7 @@ export function installPinPlacement():void {
     // Foundry supplies canvas coordinates here, already adjusted for pan and zoom.
     return openMapPins(scene,undefined,{x:origin.x,y:origin.y}).catch(e=>ui.notifications?.error(error(e))).finally(()=>{placementOpening=false;});
   },"MIXED");
-  libWrapper.register(MODULE_ID,"Note.prototype._onClickLeft2",function(this:Note,wrapped:(event:PIXI.FederatedEvent)=>unknown,event:PIXI.FederatedEvent){
+  libWrapper.register(MODULE_ID,"foundry.canvas.placeables.Note.prototype._onClickLeft2",function(this:Note,wrapped:(event:PIXI.FederatedEvent)=>unknown,event:PIXI.FederatedEvent){
     if(!pinningEnabled(this.document.parent))return wrapped(event);
     if(!canvas.notes?.active && !canvas.tokens?.active)return wrapped(event);
     placementSceneId=undefined;

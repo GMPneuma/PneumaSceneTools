@@ -1,4 +1,4 @@
-import {prepareWindowPage} from './v13-window-fixture.mjs';
+import {loadModuleStyles, prepareWindowPage} from './v13-window-fixture.mjs';
 import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
 import {resolve} from "node:path";
@@ -15,7 +15,7 @@ try {
   await page.goto("https://artwork.test/");
   await page.addScriptTag({content:await readFile("node_modules/handlebars/dist/handlebars.js","utf8")});
   const template = await readFile("src/templates/token-artwork.hbs","utf8");
-  await page.addStyleTag({content:await readFile('dist/styles/pneuma-scenetools.css','utf8')});
+  await loadModuleStyles(page);
   await page.addStyleTag({content:'body{font:14px Arial;background:#222;color:#ddd;margin:20px}body>.pneuma-artwork-manager{width:980px;height:600px;background:#303030;padding:14px;box-sizing:border-box}input,select,button{box-sizing:border-box;height:30px;color:inherit;background:#414141;border:1px solid #777;border-radius:3px}button{cursor:pointer}.dialog{position:absolute;left:820px;top:20px;width:400px;background:#333;padding:10px}'});
   await page.evaluate(async template => {
     window.ImageHelper={hasImageExtension:path=>/\.(avif|bmp|gif|jpe?g|png|svg|webp)$/i.test(path)};

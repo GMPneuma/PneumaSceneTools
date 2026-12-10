@@ -202,7 +202,7 @@ export function registerVehicleSeats(): void {
   Hooks.on('updateToken',(_doc:TokenDocument,changes:object)=>{if(changesSeatFields(changes,['flags.pneuma-scenetools.vehicleSeat']))invalidate();});
   registerSeatRequests(executeSeatRequest,queueSeatWork);
   // v12's refreshToken hook does not expose which fields refreshed. Use native render flags.
-  libWrapper.register(MODULE_ID, "Token.prototype._applyRenderFlags", function(this: Token, wrapped: (flags: Record<string, unknown>) => void, flags: Record<string, unknown>) {
+  libWrapper.register(MODULE_ID, "foundry.canvas.placeables.Token.prototype._applyRenderFlags", function(this: Token, wrapped: (flags: Record<string, unknown>) => void, flags: Record<string, unknown>) {
     wrapped(flags);
     refreshSeatedArt(this, flags);
   }, "WRAPPER");

@@ -20,7 +20,9 @@ try{
  await page.evaluate(()=>{
   const ID='pneuma-scenetools';globalThis.foundry={utils:{getProperty:(o,path)=>path.split('.').reduce((v,k)=>v?.[k],o)}};
   const callbacks=new Map();globalThis.Hooks={on:(n,fn)=>{const a=callbacks.get(n)??[];a.push(fn);callbacks.set(n,a);},off:(n,fn)=>callbacks.set(n,(callbacks.get(n)??[]).filter(f=>f!==fn)),callAll:(n,...args)=>callbacks.get(n)?.forEach(fn=>fn(...args))};
-  globalThis.game={user:{id:'gm',isGM:true},users:{activeGM:{id:'gm'}},combats:{contents:[]}};globalThis.ui={notifications:{warn(){}}};
+  const preferences=new Map();
+  const settings={register:(_scope,key,config)=>preferences.set(key,config.default),get:(_scope,key)=>preferences.get(key),set:async(_scope,key,value)=>preferences.set(key,value)};
+  globalThis.game={user:{id:'gm',isGM:true},users:{activeGM:{id:'gm'}},combats:{contents:[]},settings};globalThis.ui={notifications:{warn(){}}};
   class Graphics{lineStyle(){return this}drawRoundedRect(){return this}lineTo(){return this}moveTo(){return this}drawCircle(){return this}addChild(){}destroy(){this.destroyed=true}}
   globalThis.PIXI={Graphics,Point:class{constructor(x,y){this.x=x;this.y=y}},Text:class{position={set(){}}}};
   const scene={id:'scene',grid:{type:1,size:100},tokens:{contents:[],get(id){return this.contents.find(t=>t.id===id)}},regions:{contents:[{id:'bar',name:'Busy bar'}],get(id){return this.contents.find(r=>r.id===id)}}};
@@ -196,7 +198,7 @@ try{
    latestDialog.setPosition({left:240,top:180});
    await latestDialog.close();patrolTool.onChange();
    if(latestDialog.options.left!==240||latestDialog.options.top!==180)throw Error('Patrol position was not restored');
-   const stored=JSON.parse(localStorage.getItem('pneuma-scenetools:patrol-position:world:gm'));
+   const stored=game.settings.get('pneuma-scenetools','patrolPosition');
    if(stored.left!==240||stored.top!==180)throw Error('Patrol position was not persisted');
    latestDialog.setPosition({left:9999,top:9999});await latestDialog.close();patrolTool.onChange();
    if(latestDialog.options.left>innerWidth-240||latestDialog.options.top>innerHeight-40)throw Error('Restored widget is off screen');

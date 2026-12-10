@@ -1,4 +1,4 @@
-import {prepareWindowPage} from './v13-window-fixture.mjs';
+import {loadModuleStyles, prepareWindowPage} from './v13-window-fixture.mjs';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {resolve} from 'node:path';
@@ -17,7 +17,7 @@ try {
   });
   await page.goto('https://pins.test/');
   await page.addScriptTag({content:await readFile('node_modules/handlebars/dist/handlebars.js','utf8')});
-  await page.addStyleTag({content:await readFile('dist/styles/pneuma-scenetools.css','utf8')});
+  await loadModuleStyles(page);
   await page.addStyleTag({content:await readFile('dist/styles/map-pins.css','utf8')});
   await page.addStyleTag({content:'.window-app .window-content > *{flex:1}body{font:14px system-ui;background:#15191e;color:#ddd}.dialog{width:700px;background:#282c32;padding:20px;margin:15px;border:1px solid #777;border-radius:5px}.form-group{display:flex;align-items:center;gap:12px;margin:10px 0}.form-group > label{min-width:0}.form-fields{display:flex;flex:1;min-width:0}.sheet-footer{display:flex}.sheet-footer button{flex:1}.window-app .window-content{background:#282c32;color:#ddd}input,select,button{background:#3c424b;color:#eee;border:1px solid #727b89;border-radius:3px;padding:5px}button{cursor:pointer}h3{border-bottom:1px solid #666;padding-bottom:5px}.pin-create>button{width:100%}.notes{font-size:12px;color:inherit}.pin-error{color:#ffb6b6!important}'});
   await page.evaluate(async()=>{
@@ -110,7 +110,7 @@ try {
     if(!controls.notes.tools['pneuma-map-pins'].button || !controls.notes.tools['pneuma-map-pins'].onChange)throw Error('Manager must be a dialog button');
     if(Object.keys(CONFIG.JournalEntry.noteIcons).length!==1)throw Error('Native icons changed');
     let placement,noteDoubleClick;
-    window.libWrapper={register(_module,path,callback){if(path==='foundry.canvas.layers.NotesLayer.prototype._onClickLeft')placement=callback;else if(path==='Note.prototype._onClickLeft2')noteDoubleClick=callback;else throw Error('Wrong placement target');}};
+    window.libWrapper={register(_module,path,callback){if(path==='foundry.canvas.layers.NotesLayer.prototype._onClickLeft')placement=callback;else if(path==='foundry.canvas.placeables.Note.prototype._onClickLeft2')noteDoubleClick=callback;else throw Error('Wrong placement target');}};
     pins.installPinPlacement();
     let nativeCalls=0;
     const native=()=>nativeCalls++;
@@ -241,8 +241,8 @@ try {
       async close(){this.options.onClose();}
     };
     const {installPinContextMenu}=await import('/modules/pneuma-scenetools/scripts/map-pin-permissions.js');installPinContextMenu();
-    if(wrappers.has('Note.prototype._onClickRight'))throw Error('Menu must not open on pointer-down');
-    const rightClick=wrappers.get('Note.prototype._onUnclickRight');
+    if(wrappers.has('foundry.canvas.placeables.Note.prototype._onClickRight'))throw Error('Menu must not open on pointer-down');
+    const rightClick=wrappers.get('foundry.canvas.placeables.Note.prototype._onUnclickRight');
     let native=0,stopped=0;
     const event={clientX:1040,clientY:940,stopPropagation(){stopped++;}};
     window.openTestPinContext=()=>rightClick.call({document:scene.notes[0]},()=>native++,event);
@@ -264,7 +264,7 @@ try {
     if(native!==1)throw Error('Player native right-click was intercepted');
     permissionPage.ownership.default=2;permissionPage.ownership.player=2;
     game.user.isGM=false;
-    const canHUD=wrappers.get('Note.prototype._canHUD');
+    const canHUD=wrappers.get('foundry.canvas.placeables.Note.prototype._canHUD');
     if(!canHUD.call({document:scene.notes[0],visible:true},()=>false))throw Error('Readable player pin cannot receive right-click');
     if(canHUD.call({document:scene.notes[0],visible:false},()=>false))throw Error('Hidden pin received right-click permission');
     rightClick.call({document:scene.notes[0]},()=>native++,event);

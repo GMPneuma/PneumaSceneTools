@@ -72,7 +72,7 @@ try {
     await Hooks.fire('init');await Hooks.fire('ready');await Hooks.fire('renderSceneDirectory',{},document.querySelector('#scenes'));
     return {notices,soundboard:values.has('soundboardEnabled'),previews:values.has('scenePreviewsEnabled'),folders:[...game.folders].map(folder=>folder.name),sceneFolders:[...game.folders].filter(folder=>folder.type==='Scene').map(folder=>({id:folder.id,name:folder.name,parent:folder.folder?.id??null})),actors:game.actors.size,button:document.querySelectorAll('.pneuma-scene-create').length,api:Boolean(game.modules.get('pneuma-scenetools').api)};
   });
-  assert.deepEqual(errors,[]);assert.deepEqual(state.notices,[]);assert.equal(state.api,true);assert.equal(state.soundboard,true);assert.equal(state.previews,true);assert.equal(state.button,1);assert.equal(state.actors,9);
+  assert.deepEqual(errors,[]);assert.deepEqual(state.notices,[]);assert.equal(state.api,true);assert.equal(state.soundboard,true);assert.equal(state.previews,true);assert.equal(state.button,1);assert.equal(state.actors,3);
   assert.deepEqual(await page.locator('.pneuma-scene-tools-row button').allTextContents(),[' Import',' Modular']);
   assert.equal(await page.locator('.pneuma-scene-create .fa-file-import').count(),1);
   assert.equal(await page.locator('.pneuma-modular-open .fa-person-digging').count(),1);
@@ -85,7 +85,7 @@ try {
   assert.deepEqual(buttonStyles[2],buttonStyles[0]);assert.deepEqual(buttonStyles[3],buttonStyles[1]);
   await page.evaluate(()=>Hooks.fire('renderSceneDirectory',{},document.querySelector('#scenes')));
   assert.equal(await page.locator('.pneuma-scene-tools-row').count(),1);
-  assert.deepEqual(new Set(state.folders),new Set(['SceneTools','Imported Scenes','MookMaker Templates','MookMaker Promoted Actors','Vehicle Templates','NetArchAPs','Hazard Actor Templates','Mook Names']));
+  assert.deepEqual(new Set(state.folders),new Set(['SceneTools','Imported Scenes','MookMaker Templates','MookMaker Promoted Actors','Vehicle Templates','Hazard Actor Templates','Mook Names']));
   assert.equal(await page.evaluate(()=>game.tables.size),3);
   assert.equal(state.sceneFolders.length,2);
   assert.equal(state.sceneFolders[1].name,"Imported Scenes");
@@ -95,13 +95,13 @@ try {
     await page.reload();
     const isolated=await page.evaluate(async()=>{
       await Promise.all(["main.js","mookmaker/entry.js"].map(path=>import('/modules/pneuma-scenetools/scripts/'+path).catch(error=>notices.push(error.message))));await Hooks.fire('init');await Hooks.fire('ready');
-      return {actors:game.actors.size,notices,api:Object.keys(game.modules.get('pneuma-scenetools').api),button:document.querySelectorAll('.pneuma-scene-create').length};
+      return {actors:game.actors.size,notices,api:Object.keys(game.modules.get('pneuma-scenetools').api ?? {}),button:document.querySelectorAll('.pneuma-scene-create').length};
     });
-    assert.equal(isolated.actors,failed.startsWith("mookmaker")?7:8);
+    assert.equal(isolated.actors,failed.startsWith("mookmaker")?1:2,JSON.stringify(isolated));
     assert.equal(isolated.button,failed.startsWith("mookmaker")?1:0);
-    assert.ok(isolated.api.includes("netArchScanner"));assert.equal(isolated.notices.length,1,JSON.stringify({failed,notices:isolated.notices}));
+    assert.equal(isolated.api.includes("openSceneCreator"),failed.startsWith("mookmaker"));assert.equal(isolated.notices.length,1,JSON.stringify({failed,notices:isolated.notices}));
     await page.unroute("**/scripts/"+failed);
   }
   assert.deepEqual(errors,[]);
-  console.log("Foundry-style lexical globals: module loads, settings/API register, scene button appears, and nine template Actors provision.");
+  console.log("Foundry-style lexical globals: module loads, settings/API register, scene button appears, and three template Actors provision.");
 } finally {await browser.close();}

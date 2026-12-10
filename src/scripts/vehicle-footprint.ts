@@ -31,5 +31,5 @@ export function resizeVehicleArtwork(this: PrimarySpriteMesh, wrapped: (width: n
 
 export function registerVehicleArtworkSizing(): void {
   // Native Token mesh refresh uses this helper. Other meshes and ordinary tokens pass through unchanged.
-  libWrapper.register(MODULE_ID, "PrimarySpriteMesh.prototype.resize", resizeVehicleArtwork, "WRAPPER");
+  libWrapper.register(MODULE_ID, "foundry.canvas.primary.PrimarySpriteMesh.prototype.resize", resizeVehicleArtwork, "WRAPPER");
 }

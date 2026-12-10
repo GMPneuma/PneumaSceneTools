@@ -1,4 +1,4 @@
-import {prepareWindowPage} from './v13-window-fixture.mjs';
+import {loadModuleStyles, prepareWindowPage} from './v13-window-fixture.mjs';
 import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
 import {resolve} from "node:path";
@@ -16,7 +16,7 @@ try {
   });
   await page.goto("https://vehicle.test/");
   await page.addScriptTag({content:await readFile("node_modules/handlebars/dist/handlebars.js","utf8")});
-  await page.addStyleTag({content:await readFile("dist/styles/pneuma-scenetools.css","utf8")});
+ await loadModuleStyles(page);
   await page.addStyleTag({content:`body{background:#181c20;color:#ddd;font:14px Arial}#stage{position:relative;width:550px;height:700px}#footprint{position:absolute;width:200px;height:300px;border:1px dashed #777}#vehicle{position:absolute;width:200px;height:300px}#vehicle:before{content:'FRONT';position:absolute;left:27.5%;top:8.33%;width:45%;height:83.33%;text-align:center;padding-top:30px;box-sizing:border-box;background:#606d79;border-radius:30px 30px 10px 10px}#token-hud{position:absolute;left:140px;top:600px}.control-icon{border:1px solid #777;text-align:center;cursor:pointer}.dialog{position:absolute;left:580px;top:50px;width:360px;background:#303438;padding:15px}.form-group,.form-fields,.flexrow{display:flex;gap:8px}.form-group{margin:12px 0}.form-group label{flex:1}input{width:90px}button{margin:5px 0}.marker{position:absolute;width:16px;height:16px;border:2px solid white;border-radius:50%;transform:translate(-50%,-50%);pointer-events:none}`});
   await page.evaluate(async()=>{
     const ID="pneuma-scenetools";

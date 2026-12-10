@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.0.1 - 2026-12-10
+
+- Update Foundry v13 map pin handlers for permissions, right-click menus, and double-click actions.
+- Use the v13 rendering hooks for vehicle footprint sizing and seated token artwork.
+
 ## 1.0.1 - 2026-11-25
 
 - Align Save and Apply at the bottom right in Scene Tools editors, including MookMaker Skill Classifications and Mook Name RollTables.

@@ -38,14 +38,14 @@ let installed=false;
 export function installPinContextMenu():void {
   if(installed)return;
   // Native right-click permission is HUD/ownership based; readable pins also expose their journal menu.
-  libWrapper.register(MODULE_ID,"Note.prototype._canHUD",function(this:Note,wrapped:(...args:unknown[])=>boolean,...args:unknown[]){
+  libWrapper.register(MODULE_ID,"foundry.canvas.placeables.Note.prototype._canHUD",function(this:Note,wrapped:(...args:unknown[])=>boolean,...args:unknown[]){
     if(pinningEnabled(this.document.parent) && this.visible && canOpenPinJournal(this.document))return true;
     return wrapped(...args);
   },"MIXED");
   let anchor:HTMLElement|undefined,menu:ContextMenu|undefined;
   let pending:ReturnType<typeof setTimeout>|undefined;
   const clear=()=>{clearTimeout(pending);pending=undefined;anchor?.remove();anchor=undefined;};
-  libWrapper.register(MODULE_ID,"Note.prototype._onUnclickRight",function(this:Note,wrapped:(event:PIXI.FederatedEvent)=>unknown,event:PIXI.FederatedEvent){
+  libWrapper.register(MODULE_ID,"foundry.canvas.placeables.Note.prototype._onUnclickRight",function(this:Note,wrapped:(event:PIXI.FederatedEvent)=>unknown,event:PIXI.FederatedEvent){
     const note=this.document;
     if(!pinningEnabled(note.parent) || (!game.user?.isGM && !canOpenPinJournal(note)))return wrapped(event);
     void menu?.close({animate:false});clear();

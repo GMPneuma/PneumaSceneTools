@@ -1,7 +1,21 @@
+import {readFile} from 'node:fs/promises';
+
+export async function loadModuleStyles(page) {
+  const prefix='/modules/pneuma-scenetools/styles/';
+  await page.route('**'+prefix+'*.css', async route=>{
+    const filename=new URL(route.request().url()).pathname.split('/').pop();
+    await route.fulfill({contentType:'text/css',body:await readFile(new URL('../dist/styles/'+filename,import.meta.url))});
+  });
+  await page.addStyleTag({url:prefix+'pneuma-scenetools.css'});
+}
+
 // Shared v13 application contracts used by the isolated UI fixtures.
 export function installWindowFixture() {
   const g = globalThis;
   const foundry = g.foundry ??= {};
+  const canvas = foundry.canvas ??= {};
+  canvas.placeables ??= {get Token() {return g.Token;}, get Note() {return g.Note;}};
+  canvas.primary ??= {get PrimarySpriteMesh() {return g.PrimarySpriteMesh;}};
   if (foundry.applications?.api?.ApplicationV2) return;
   const apps = foundry.applications ??= {};
   class ApplicationV2 extends EventTarget {

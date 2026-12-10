@@ -1,4 +1,4 @@
-import {prepareWindowPage} from './v13-window-fixture.mjs';
+import {loadModuleStyles, prepareWindowPage} from './v13-window-fixture.mjs';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {resolve} from 'node:path';
@@ -10,7 +10,7 @@ try {
  await page.route('https://names.test/**',async route=>{const path=new URL(route.request().url()).pathname.replace(/^\/modules\/pneuma-scenetools\//,'');if(path==='/')return route.fulfill({contentType:'text/html',body:'<html><body></body></html>'});return route.fulfill({contentType:path.endsWith('.js')?'text/javascript':'text/plain',body:await readFile(resolve('dist',path))});});
  await page.goto('https://names.test/');
  await page.addScriptTag({content:await readFile('node_modules/handlebars/dist/handlebars.js','utf8')});
- await page.addStyleTag({content:await readFile('dist/styles/pneuma-scenetools.css','utf8')});
+ await loadModuleStyles(page);
  await page.addStyleTag({content:await readFile('dist/styles/mookmaker.css','utf8')});
  await page.addStyleTag({content:'body{font:14px Arial}.dialog{width:580px;padding:12px;background:#ddd}.form-group{display:flex;gap:6px;margin:8px 0}input,select{min-width:0;flex:1}button{cursor:pointer}footer{display:flex}fieldset{margin:8px 0}'});
  await page.evaluate(async()=>{

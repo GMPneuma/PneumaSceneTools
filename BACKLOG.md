@@ -274,6 +274,8 @@
 
 ## Limits and deferred work
 
+- [ ] Define what happens to a linked Meatspace device when a Netrunner succeeds on a Control action. NETTools resolves the roll against the Control Node. Scene Tools handles the effect on the linked device.
+
 - Import/override execution (0.2.4): native import receives original JSON; overrides execute afterward using native Scene/embedded-document updates. Supersedes modifying the JSON import payload itself.
 - Scene import wizard: three steps (embedded folder browser, map selection, scene review), inline scan progress/cancel, aligned selection dropdowns and compact File buttons; Back navigation; editable review with a left scene list, right preview/fields, and shared settings above. Shared settings disable individual lighting/vision controls for all Scenes; individual values return when unchecked. Implemented with browser-fixture coverage; live Foundry verification pending.
 - JSON-first workflow (0.2.3): native import/migration, reusable per-map JSON assignment, complete payload preservation, and preview of imported settings/geometry implemented. Supersedes custom field stripping and JSON-centered selection rows. Live-world verification remains pending.
