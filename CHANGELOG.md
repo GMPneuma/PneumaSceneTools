@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.0.2 - 2026-12-10
+
+- Declare verified compatibility with Foundry VTT 13 so the Setup screen displays the correct version badge.
+
 ## 2.0.1 - 2026-12-10
 
 - Update Foundry v13 map pin handlers for permissions, right-click menus, and double-click actions.

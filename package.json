@@ -1,6 +1,6 @@
 {
   "name": "pneuma-scenetools",
-  "version": "2.0.1",
+  "version": "2.0.2",
   "private": true,
   "type": "module",
   "description": "Scene importing, modular maps, POIs, patrols, vehicles, hazards, MookMaker, and related scene tools for Cyberpunk RED in Foundry VTT.",

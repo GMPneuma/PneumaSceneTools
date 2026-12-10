@@ -12,6 +12,7 @@ export async function check(base = root) {
   assert.match(manifest.version, /^2\.\d+\.\d+$/, "Foundry v13 builds require a 2.x module version.");
   assert.equal(manifest.version, pkg.version);
   assert.equal(manifest.compatibility.minimum, "13");
+  assert.equal(manifest.compatibility.verified, "13");
   assert.equal(manifest.compatibility.maximum, "13");
   assert.deepEqual(manifest.documentTypes?.RegionBehavior?.trap, {}, "Declare the trap RegionBehavior subtype in the module manifest");
   assert.ok(manifest.relationships.systems.some(system => system.id === "cyberpunk-red-core"));
