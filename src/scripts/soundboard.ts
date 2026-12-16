@@ -1,5 +1,13 @@
 import type {NativeSettingScope} from "./user-scope.js";
 import {SceneWindow} from "./scene-window.js";
+import {loadSceneTemplates, renderSceneTemplate} from './scene-templates.js';
+
+declare module "fvtt-types/configuration" {
+  namespace Hooks {
+    interface HookConfig { pvtRenderDockButtons: (host: HTMLElement) => void }
+  }
+}
+
 const MODULE = 'pneuma-scenetools';
 // New writes belong to Scene Tools. Read existing Visual Tools metadata in place.
 function soundboardFlag(flags:object,key:string):unknown {
@@ -7,7 +15,7 @@ function soundboardFlag(flags:object,key:string):unknown {
 }
 declare global {interface SettingConfig {'pneuma-scenetools.soundboardEnabled':boolean}}
 export function registerSoundboard():void {
-  game.settings!.register(MODULE,'soundboardEnabled',{name:'Enable Soundboard',hint:'Show the Soundboard in the Playlists sidebar. GMs can also open it from Token Controls or with Alt+Shift+S by default. Reload to apply.',scope:"user" as NativeSettingScope,config:true,type:Boolean,requiresReload:true,
+  game.settings!.register(MODULE,'soundboardEnabled',{name:'Enable Soundboard',hint:'Show the Soundboard in the Playlists sidebar. GMs can also open it from the Visual Tools bottom dock, Token Controls or with Alt+Shift+S by default. Reload to apply.',scope:"user" as NativeSettingScope,config:true,type:Boolean,requiresReload:true,
     default:true});
   Hooks.once('setup', () => { registerSoundboardOnce();
     if(game.user?.isGM && game.settings!.get(MODULE,'soundboardEnabled')) registerAudioTools(); });
@@ -51,7 +59,7 @@ export function registerSoundboardOnce(): void {
   });
 }
 export function updateSoundboardIndicators(): void {
-  document.querySelectorAll<HTMLElement>('#pvt-soundboard [data-track]').forEach(row => {
+  document.querySelectorAll<HTMLElement>(':is(#pvt-soundboard,#st-dock-soundboard) [data-track]').forEach(row => {
     const track = game.playlists?.get(row.dataset.playlist ?? '')?.sounds.get(row.dataset.track ?? '');
     const button = row.querySelector<HTMLButtonElement>('.pvt-sound-tile');
     if (!track || !button) return;
@@ -95,12 +103,30 @@ export class Soundboard extends SceneWindow {
     template: `modules/${MODULE}/templates/soundboard.hbs`,
     templates: ['soundboard-folder','soundboard-playlist','soundboard-tile'].map(name => `modules/${MODULE}/templates/${name}.hbs`)
   }};
-  private searchQuery = '';
+  private readonly board = new SoundboardContent();
+  override getData() { return this.board.getData(); }
+  protected override _onClose(options: object) {
+    super._onClose(options);
+    this.board.searchQuery = '';
+  }
+  protected override bindContent(html: JQuery): void {
+    if (html[0]) this.board.bind(html[0]);
+  }
+}
+
+class SoundboardContent {
+  constructor(private readonly dismiss?: () => void) {}
+  searchQuery = '';
+  private readonly collapsedFolders = new Set<string>();
+  private folderOpen(uuid: string) {
+    if (this.dismiss) return !this.collapsedFolders.has(uuid);
+    const expanded = foundry.utils.getProperty(game.folders ?? {}, '_expanded') as Record<string, boolean> | undefined;
+    return !!expanded?.[uuid];
+  }
   private readonly collapsedPlaylists = new Set<string>();
-  override getData() {
+  getData() {
     const isGM = !!game.user?.isGM;
     const boards: PlaylistGroup[] = [];
-    const expanded = foundry.utils.getProperty(game.folders ?? {}, '_expanded') as Record<string, boolean> | undefined;
     const collect = (node: PlaylistTree): {children: BoardFolder[]; playlists: PlaylistGroup[]} => {
       const children: BoardFolder[] = [];
       for (const child of node.children) {
@@ -108,7 +134,7 @@ export class Soundboard extends SceneWindow {
         if (!folder) continue;
         const contents = collect(child);
         if (contents.children.length || contents.playlists.length) {
-          children.push({id:folder.id!, uuid:folder.uuid, name:folder.name ?? 'Folder', collapsed:!expanded?.[folder.uuid], ...contents});
+          children.push({id:folder.id!, uuid:folder.uuid, name:folder.name ?? 'Folder', collapsed:!this.folderOpen(folder.uuid), ...contents});
         }
       }
       const playlists: PlaylistGroup[] = [];
@@ -153,7 +179,6 @@ export class Soundboard extends SceneWindow {
         cell.hidden = !match;
         if (match) matches++;
       }
-      const expanded = foundry.utils.getProperty(game.folders ?? {}, '_expanded') as Record<string, boolean> | undefined;
       for (const group of groups) {
         group.hidden = searching && !group.querySelector('[data-track]:not([hidden])');
         if (group instanceof HTMLDetailsElement) {
@@ -161,7 +186,7 @@ export class Soundboard extends SceneWindow {
           continue;
         }
         if (!group.dataset.uuid) continue;
-        const open = searching || !!expanded?.[group.dataset.uuid];
+        const open = searching || this.folderOpen(group.dataset.uuid);
         group.classList.toggle('collapsed', !open);
         group.querySelector('.folder-header')?.setAttribute('aria-expanded', String(open));
       }
@@ -174,13 +199,9 @@ export class Soundboard extends SceneWindow {
       filter();
     });
   }
-  protected override _onClose(options: object) {
-    super._onClose(options);
-    this.searchQuery = '';
-  }
-  protected override bindContent(html: JQuery): void {
-    if (html[0]) this.bindSearch(html[0]);
-    html[0]?.querySelectorAll<HTMLButtonElement>('[data-action="play"]').forEach(button => button.addEventListener('click', () => {
+  bind(root: HTMLElement): void {
+    this.bindSearch(root);
+    root.querySelectorAll<HTMLButtonElement>('[data-action="play"]').forEach(button => button.addEventListener('click', () => {
       if (!game.user?.isGM) return;
       const row = button.closest<HTMLElement>('[data-track]');
       const track = game.playlists?.get(row?.dataset.playlist ?? '')?.sounds.get(row?.dataset.track ?? '');
@@ -188,19 +209,23 @@ export class Soundboard extends SceneWindow {
       pendingSoundboardTracks.add(track);
       button.disabled = true;
       const playback = track.playing ? track.update({playing: false, pausedTime: null}) : playSoundboardOnce(track);
+      this.dismiss?.();
       void playback.catch(error => ui.notifications?.error(String(error))).finally(() => {
         pendingSoundboardTracks.delete(track);
         button.disabled = !game.user?.isGM || !track.path || !!track.sound?.failed;
         updateSoundboardIndicators();
       });
     }));
-    html[0]?.querySelectorAll<HTMLElement>('.folder-header').forEach(header => {
+    root.querySelectorAll<HTMLElement>('.folder-header').forEach(header => {
       const toggle = (event: Event): void => {
         event.preventDefault();
         const folder = header.parentElement;
         if (!folder?.dataset.uuid) return;
         const expanded = !folder.classList.toggle('collapsed');
-        if (!this.searchQuery.trim()) {
+        if (this.dismiss) {
+          if (expanded) this.collapsedFolders.delete(folder.dataset.uuid);
+          else this.collapsedFolders.add(folder.dataset.uuid);
+        } else if (!this.searchQuery.trim()) {
           const folderState = foundry.utils.getProperty(game.folders ?? {}, '_expanded') as Record<string, boolean>;
           if (expanded) folderState[folder.dataset.uuid] = true;
           else delete folderState[folder.dataset.uuid];
@@ -219,7 +244,45 @@ export function toggleSoundboard(): void {
   soundboardApp ??= new Soundboard();
   if (soundboardApp.rendered) void soundboardApp.close(); else soundboardApp.render(true);
 }
+function addDockSoundboard(host: HTMLElement) {
+  if (!game.user?.isGM || host.querySelector('#st-dock-soundboard')) return;
+  const menu = document.createElement('section');
+  menu.id = 'st-dock-soundboard';
+  menu.popover = 'auto';
+  menu.setAttribute('aria-label', 'Soundboard');
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'ui-control';
+  button.title = 'Soundboard';
+  button.setAttribute('aria-label', 'Soundboard');
+  button.innerHTML = '<i class="fas fa-volume-up" aria-hidden="true"></i>';
+  button.popoverTargetElement = menu;
+  host.append(button, menu);
+
+  let generation = 0;
+  menu.addEventListener('beforetoggle', event => {
+    const current = ++generation;
+    menu.replaceChildren();
+    if ((event as ToggleEvent).newState !== 'open') return;
+    menu.style.setProperty('--st-button-left', button.getBoundingClientRect().left + 'px');
+    const board = new SoundboardContent(() => menu.hidePopover());
+    const {template, templates} = Soundboard.PARTS.body;
+    void loadSceneTemplates(templates).then(() => renderSceneTemplate(template, board.getData())).then(html => {
+      if (generation !== current || !menu.isConnected) return;
+      menu.innerHTML = html;
+      board.bind(menu);
+      menu.scrollTop = 0;
+      updateSoundboardIndicators();
+    }).catch(error => {
+      if (generation !== current || !menu.isConnected) return;
+      menu.hidePopover();
+      ui.notifications?.error(String(error));
+    });
+  });
+}
+
 export function registerAudioTools(): void {
+  Hooks.on('pvtRenderDockButtons', addDockSoundboard);
   // Foundry v13 registers core.keybindings after init and initializes the keyboard after setup.
   {
     const {MODIFIER_KEYS}=(foundry.helpers as unknown as {interaction:{KeyboardManager:typeof KeyboardManager}}).interaction.KeyboardManager;

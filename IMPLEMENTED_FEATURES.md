@@ -10,6 +10,8 @@ The Playlists sidebar and its popout show playback position beneath each track i
 
 ## Soundboard (v13)
 
+With the Visual Tools Bottom Dock Bar enabled, GMs can open Soundboard beside Players. All groups start expanded. Playing or stopping a sound closes the menu. Search and group changes leave the floating window and playlist directory unchanged.
+
 Scene Tools owns the Soundboard window, playlist sidebar and token-control launchers, and Alt+Shift+S shortcut. GMs can include Soundboard Only playlists and assign sound images. Existing Visual Tools playlist selections, images, descriptions and client enable preferences carry over.
 
 The Playlists button and playlist configuration fields register during Foundry v13 initialization. The shortcut registers at setup, when Foundry makes saved keyboard bindings available. An empty board shows the search field and the steps for adding tracks.

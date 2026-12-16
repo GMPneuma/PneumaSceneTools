@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.0.3 - 2026-12-16
+
+- Add a GM Soundboard menu beside Players in the Visual Tools 2.0.2 Bottom Dock Bar.
+- Open all dock Soundboard groups by default and close the menu when a sound is played or stopped. Dock search and group expansion are independent of the floating Soundboard and playlist directory.
+
 ## 2.0.2 - 2026-12-10
 
 - Declare verified compatibility with Foundry VTT 13 so the Setup screen displays the correct version badge.
