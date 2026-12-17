@@ -1,5 +1,6 @@
 import { hazardsAvailable, requireHazards } from "./dependency.js";
 import { MODULE_ID } from "../settings.js";
+import {requireSceneToolsDestination} from "../netspace-scene.js";
 
 import { validateTrap, type TrapConfig, type Point } from "./model.js";
 export function gm(): void { requireHazards(); if (!game.user?.isGM)
@@ -16,6 +17,7 @@ export type Hazard = SceneHazard;
 function sceneHazardData(scene: Scene): Record<string, TrapConfig> { return foundry.utils.getProperty(scene, `flags.${MODULE_ID}.hazards`) as Record<string, TrapConfig> ?? {}; }
 export function sceneHazard(scene: Scene, id: string): SceneHazard { return new SceneHazard(scene, id); }
 export async function updateTrap(d: Hazard, changes: Record<string, unknown>): Promise<void> {
+  if (!d.config) requireSceneToolsDestination(d.parent);
   const prefix = `flags.${MODULE_ID}.hazards.${d.id}`;
   const updates = Object.fromEntries(Object.entries(changes).map(([key, value]) => [`${prefix}.${key}`, value]));
   const result = await d.parent.update(updates as Scene.UpdateData);

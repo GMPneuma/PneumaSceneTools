@@ -4,6 +4,7 @@ import {MODULE_ID} from "./settings.js";
 import {ensureSceneToolsFolder} from "./world-folders.js";
 import {imageDimensions} from "./scene-import.js";
 import {assertStoredChanges} from "./persistence.js";
+import {isNetspaceScene, requireSceneToolsDestination} from "./netspace-scene.js";
 import {cellGeometry, expandLayout, shrinkLayout, tilesInRemovedEdge, translateContents, validateLayout, type Direction, type ModularLayout, type Row} from "./modular-model.js";
 
 export const MODULAR_FLAG = "modularScene";
@@ -22,7 +23,7 @@ function tileGeometry(scene: Scene, layout: ModularLayout, column: number, row: 
   return {...geometry, x: geometry.x + origin.x, y: geometry.y + origin.y};
 }
 export function modularLayout(scene?: Scene | null): ModularLayout | undefined {
-  const value = scene && foundry.utils.getProperty(scene, `flags.${MODULE_ID}.${MODULAR_FLAG}`);
+  const value = scene && !isNetspaceScene(scene) && foundry.utils.getProperty(scene, `flags.${MODULE_ID}.${MODULAR_FLAG}`);
   return value ? validateLayout(value) : undefined;
 }
 export function requireGM() {
@@ -37,6 +38,7 @@ export function cellTile(scene: Scene, column: number, row: number) {
 }
 function checkedLayout(scene: Scene) {
   requireGM();
+  requireSceneToolsDestination(scene);
   const layout = modularLayout(scene);
   if (!layout) throw new Error("Choose a modular scene.");
   if (scene.width !== layout.width * layout.columns || scene.height !== layout.height * layout.rows) throw new Error("Scene dimensions were changed outside the creator. Restore its original modular dimensions before editing.");

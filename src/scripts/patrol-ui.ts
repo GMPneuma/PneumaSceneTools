@@ -9,11 +9,13 @@ import {isVehicleToken} from "./vehicle-rotation.js";
 import {MODULE_ID} from "./settings.js";
 import {patrolConfig, patrolOperations, savePatrol, deletePatrol, hasPatrol, patrolAvailable, setPatrolAvailable} from "./patrol-runtime.js";
 import {validateConfig, type PatrolConfig} from "./patrol-model.js";
+import {warnIfNetspace} from "./netspace-scene.js";
 
 const MAX_EDITOR_WAYPOINTS=10;
 let active: ScenePanel|undefined;
 export async function openPatrols(selected?:TokenDocument):Promise<void> {
   if(!game.user?.isGM||!canvas.scene)return;
+  if(warnIfNetspace(selected?.parent ?? canvas.scene))return;
   if(active){active.bringToFront();const select=active.element?.querySelector<HTMLSelectElement>('[name="token"]');if(selected&&select&&select.value!==selected.id){select.value=selected.id!;select.dispatchEvent(new Event("change",{bubbles:true}));}return;}
   const scene=canvas.scene;
   let token=selected??canvas.tokens?.controlled[0]?.document??scene.tokens.contents.find(t=>!!t.actor);

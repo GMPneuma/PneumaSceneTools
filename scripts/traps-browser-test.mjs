@@ -99,6 +99,24 @@ try{
  });
  await page.locator('[data-action=newHazard]').waitFor();
  assert.deepEqual(await page.evaluate(()=>{const controls={tokens:{tools:{}},regions:{tools:{}}};Hooks.fire('getSceneControlButtons',controls);return Object.values(controls).map(group=>group.tools['pneuma-traps'].icon);}),['fas fa-triangle-exclamation','fas fa-triangle-exclamation']);
+ const netspaceAttempts=await page.evaluate(()=>{
+   const warnings=[];
+   ui.notifications.warn=message=>warnings.push(message);
+   scene.flags['pneuma-nettools']={sourceArchitecture:'Item.arch'};
+   try {
+     const controls={tokens:{tools:{}}};
+     Hooks.fire('getSceneControlButtons',controls);
+     controls.tokens.tools['pneuma-traps'].onChange();
+     const regionSheet=document.createElement('div');
+     Hooks.fire('renderRegionConfig',{document:region},regionSheet);
+     regionSheet.querySelector('[data-scene-tools-trap]').click();
+     return {warnings,tokenCount:scene.tokens.length,hazardCount:Object.keys(scene.flags[M]?.hazards??{}).length};
+   } finally {
+     delete scene.flags['pneuma-nettools'];
+     delete ui.notifications.warn;
+   }
+ });
+ assert.deepEqual(netspaceAttempts,{warnings:Array(2).fill("Scene Tools cannot add content to NetSpace. Use a MeatSpace scene."),tokenCount:1,hazardCount:0});
  assert.equal(await page.evaluate(()=>dialogs.findLast(d=>d.data.title==='Scene Tools - Hazards').options.width),280);
  assert.equal(await page.locator('.hazard-editor').isVisible(),false);
  assert.equal(await page.locator('.hazard-native-panel').count(),1);
@@ -410,6 +428,59 @@ try{
  await page.locator('[data-action=replaceActor]').click();
  await page.waitForFunction(()=>document.querySelector('[name=hazardActorTemplateId]').options.length===1);
  assert.equal(await page.locator('[name=hazardActorTemplateId] option').textContent(),'Default hazard Actor');
+ await page.locator('[data-action=popupCancel]').click();
+ await page.evaluate(async()=>{
+   const [actor]=await Actor.createDocuments([{name:'Linked turret',type:'mook',
+     items:[{_id:'existing-gun',type:'weapon',name:'Existing gun',system:{magazine:3}}],
+     system:{derivedStats:{hp:{value:8,max:20}}}}]);
+   const [token]=await scene.createEmbeddedDocuments('Token',[{actorId:actor.id,name:actor.name,x:100,y:100,
+     width:1,height:1,elevation:0,texture:{src:'/camera.svg'}}]);
+   window.existingTurret=token;
+   window.controlNodeTarget=token.uuid;
+   window.tokenCountBeforeAdoption=scene.tokens.length;
+ });
+ await page.locator('[data-action=newHazard]').click();
+ await page.locator('[data-action=adoptActor]').click();
+ await page.locator('[name=hazardBodyId]').selectOption(await page.evaluate(()=>existingTurret.id));
+ await page.locator('[data-action=popupSave]').click();
+ await page.locator('[data-action=save]').click();
+ const adopted=await page.locator('[data-action=selectScene][aria-current=true]').getAttribute('data-id');
+ assert.deepEqual(await page.evaluate(id=>{
+   const config=scene.flags[M].hazards[id], token=scene.tokens.get(config.bodyId);
+   return [token===existingTurret,token.flags[M].hazardAdopted,token.actor.system.derivedStats.hp.value,
+     token.actor.items.get('existing-gun').system.magazine,scene.tokens.length===tokenCountBeforeAdoption];
+ },adopted),[true,true,8,3,true]);
+ assert.deepEqual(await page.evaluate(async id=>{
+   const {operational,sceneHazard}=await import('/modules/pneuma-scenetools/scripts/traps/documents.js');
+   const {blankAction}=await import('/modules/pneuma-scenetools/scripts/traps/model.js');
+   const d=sceneHazard(scene,id), config=d.config, trigger=scene.regions.get(config.triggerRegionId);
+   const flags=game.modules.get('pneuma-nettools').api;
+   flags.hasDeviceControl=token=>token.uuid===window.controlNodeTarget && !!window.turretClaimed;
+   flags.withReplacedDeviceLinks=async(oldToken,newToken,apply)=>{
+     if (oldToken.uuid!==window.controlNodeTarget) throw Error('Incorrect Control Node target');
+     await apply();window.controlNodeTarget=newToken.uuid;
+   };
+   trigger.shapes=[{type:'rectangle'}];
+   const actions=config.actions;
+   config.actions=[{...blankAction('damage'),formula:'1d6'}];
+   config.armed=true;
+   const armed=operational(d);
+   window.turretClaimed=true;
+   const paused=operational(d);
+   window.turretClaimed=false;
+   const resumed=operational(d);
+   config.armed=false;
+   config.actions=actions;
+   return [armed,paused,resumed];
+ },adopted),[true,false,true]);
+ await page.locator('[data-action=replaceActor]').click();
+ await page.locator('[data-action=popupSave]').click();
+ await page.locator('[data-action=save]').click();
+ assert.deepEqual(await page.evaluate(id=>{
+   const [oldBody,newBody]=[existingTurret,scene.tokens.get(scene.flags[M].hazards[id].bodyId)];
+   return [oldBody!==newBody,scene.tokens.get(oldBody.id)===oldBody,!oldBody.flags[M].hazardBody,
+     controlNodeTarget===newBody.uuid,oldBody.actor.system.derivedStats.hp.value];
+ },adopted),[true,true,true,true,8]);
  await page.evaluate(async()=>{
    const runtime=await import('/modules/pneuma-scenetools/scripts/traps/runtime.js');
    let scrolled=0;

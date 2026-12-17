@@ -4,6 +4,7 @@ import {NativeFilePicker} from "./file-picker.js";
 import {confirmDialog} from "./scene-dialog.js";
 import {SceneWindow} from "./scene-window.js";
 import {addSceneButton, type SceneTools} from "./scene-controls.js";
+import {warnIfNetspace} from "./netspace-scene.js";
 import {tileThumbnail,loadTileThumbnail,clearTileThumbnails} from './modular-thumbnails.js';
 import {recordModularEdit} from './modular-undo.js';
 import {MODULE_ID} from "./settings.js";
@@ -336,7 +337,7 @@ function openCanvasPicker(scene: Scene, column: number, row: number) {
   creator ??= new ModularSceneCreator();creator.selectSpace(scene, column, row);
 }
 export function openModularSceneCreator() {
-  if (!game.user?.isGM) return;
+  if (!game.user?.isGM || warnIfNetspace(canvas.scene)) return;
   if (modularLayout(canvas.scene)) {startModularCanvas(canvas.scene!, openCanvasPicker);return;}
   void promptModularScene();
 }

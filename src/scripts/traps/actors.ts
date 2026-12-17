@@ -1,8 +1,10 @@
 import { MODULE_ID } from "../settings.js";
 import { ensureSceneToolsFolder, findSceneToolsFolder, WORLD_FOLDERS } from "../world-folders.js";
-import { gm, trapData, triggerRegion, regionPosition, type Hazard } from "./records.js";
+import { gm, trapData, traps, triggerRegion, regionPosition, type Hazard } from "./records.js";
 import type { TrapConfig } from "./model.js";
 import {defaultHazardActorData} from "./default-actor.js";
+import {isAP} from "./nettools.js";
+import {requireSceneToolsDestination} from "../netspace-scene.js";
 export async function hazardActorFolder(): Promise<Folder> {
   return ensureSceneToolsFolder("Actor", "Hazard Actors");
 }
@@ -30,7 +32,34 @@ export function hazardActorTemplates(): Actor[] {
     return false;
   }) ?? []) as Actor[];
 }
+const bodyFlag=`flags.${MODULE_ID}.hazardBody`;
+const adoptedFlag=`flags.${MODULE_ID}.hazardAdopted`;
+
+export function adoptableHazardTokens(scene:Scene):TokenDocument[] {
+  const used=new Set(traps(scene).flatMap(hazard=>[hazard.config?.bodyId,hazard.config?.apId]));
+  return scene.tokens.filter(token=>["character","mook"].includes(String(token.actor?.type)) &&
+    !!token.id && !used.has(token.id) && !foundry.utils.getProperty(token,bodyFlag) &&
+    !foundry.utils.getProperty(token,`flags.${MODULE_ID}.hazardCondition`) && !isAP(token));
+}
+
+export const adoptedHazardBody=(token:TokenDocument)=>foundry.utils.getProperty(token,adoptedFlag)===true;
+
+export async function adoptHazardBody(hazard:Hazard,token:TokenDocument) {
+  requireSceneToolsDestination(hazard.parent);
+  await token.update({[bodyFlag]:hazard.uuid,[adoptedFlag]:true} as object);
+  if (foundry.utils.getProperty(token,bodyFlag)!==hazard.uuid || !adoptedHazardBody(token))
+    throw Error("The existing token could not be assigned to the hazard.");
+}
+
+/** A token borrowed from the scene belongs to the GM, even after its hazard is removed. */
+export async function removeConfiguredHazardBody(token:TokenDocument) {
+  if (!adoptedHazardBody(token)) return removeHazardToken(token);
+  await token.update({[`flags.${MODULE_ID}.-=hazardBody`]:null,[`flags.${MODULE_ID}.-=hazardAdopted`]:null} as object);
+  if (foundry.utils.getProperty(token,bodyFlag) || adoptedHazardBody(token))
+    throw Error("The existing token could not be detached from the hazard.");
+}
 export async function createTemplateHazardActor(d: Hazard, t: TrapConfig, previous?: TokenDocument): Promise<TokenDocument> {
+  requireSceneToolsDestination(d.parent);
   const template = t.hazardActorTemplateId ? hazardActorTemplates().find(a => a.id === t.hazardActorTemplateId) : undefined;
   if (t.hazardActorTemplateId && !template)
     throw Error("The saved Hazard Actor template is unavailable.");
@@ -53,6 +82,7 @@ export async function createTemplateHazardActor(d: Hazard, t: TrapConfig, previo
       tokenData.x = p.x - (tokenData.width ?? 1) * d.parent!.grid.size / 2;
       tokenData.y = p.y - (tokenData.height ?? 1) * d.parent!.grid.size / 2;
     }
+    requireSceneToolsDestination(d.parent);
     [placed] = (await d.parent!.createEmbeddedDocuments("Token", [tokenData] as TokenDocument.CreateData[])) ?? [];
     if (!placed?.actor)
       throw Error("Hazard Actor placement was cancelled.");
@@ -100,11 +130,13 @@ export async function createHazardToken(scene: Scene, name: string, hp: number, 
   width?: number;
   height?: number;
 }, flags: Record<string, unknown>): Promise<TokenDocument> {
+  requireSceneToolsDestination(scene);
   const actor = await createDevice(name, hp, 0, 0);
   let token: TokenDocument | undefined;
   try {
     await actor.update({ [`flags.${MODULE_ID}.hazardOwned`]: true } as object);
     const data = await actor.getTokenDocument({ ...position, actorLink: false, flags: { [MODULE_ID]: flags } });
+    requireSceneToolsDestination(scene);
     [token] = (await scene.createEmbeddedDocuments("Token", [data.toObject()] as TokenDocument.CreateData[])) ?? [];
     if (!token)
       throw Error("Hazard token creation was cancelled.");

@@ -7,6 +7,15 @@ import {applyAction, attackHazard, rollCheck} from "./resolution.js";
 import {activation, advanceEffect, markForReview, type Activation, type ActivationAction} from "./activation-state.js";
 import {card, effectLabel} from "./activation-card.js";
 import {proposeTargets} from "./triggers.js";
+import {underNetControl} from "./nettools.js";
+import {requireSceneToolsDestination} from "../netspace-scene.js";
+import {counterControl} from "./counter.js";
+
+function requireAutomaticControl(d:NonNullable<Awaited<ReturnType<typeof resolveHazard>>>) {
+  if (underNetControl(d)) throw Error("This hazard is under NET control.");
+  const body=d.parent.tokens.get(d.config?.bodyId ?? "");
+  if (body && counterControl(body)) throw Error("This hazard is being operated by a character.");
+}
 async function save(message: ChatMessage, a: Activation): Promise<void> {
   a.revision++;
   const removed = Object.fromEntries(["attackReceipt", "effectCard"].filter(key => !(key in a)).map(key => [`flags.${MODULE_ID}.trapActivation.-=${key}`, null]));
@@ -46,6 +55,8 @@ export async function resolve(message: ChatMessage, action: ActivationAction, ex
   const d = await resolveHazard(a.region), token = await fromUuid(a.target) as TokenDocument | null;
   if (!d || d.documentName !== "SceneToolsHazard" || !token || token.documentName !== "Token" || token.parent?.id !== d.parent?.id || !trapData(d))
     throw Error("The hazard or target no longer exists. Dismiss this card.");
+  requireSceneToolsDestination(d.parent);
+  requireAutomaticControl(d);
   // Activation is checked when proposing a trigger, not when resolving an existing card.
   if (!behaviorEnabled(d) || !intact(d) || hazardIssues(trapData(d)!, d).length)
     throw Error("The hazard is disabled or destroyed. Dismiss this card.");
@@ -149,6 +160,8 @@ async function applyCombatEffectOnce(source: string, index: number, cardId: stri
   a.config = validateTrap(a.config);
   if (!d || !token?.actor || token.parent?.id !== d.parent?.id || !behaviorEnabled(d) || !intact(d) || hazardIssues(trapData(d)!, d).length)
     throw Error("The hazard or target is unavailable, disabled or destroyed.");
+  requireSceneToolsDestination(d.parent);
+  requireAutomaticControl(d);
   if (activation(message)?.revision !== original.revision)
     throw Error("The source hazard card changed.");
   const effect = a.config.actions[index];

@@ -16,6 +16,8 @@ import {type Hazard, sceneHazard, deleteHazard, hazardDeletionDocuments, findHaz
 import {ensureSceneToolsFolder, WORLD_FOLDERS} from "../world-folders.js";
 import {enqueue, manualTrigger} from "./runtime.js";
 import {chooseHazardStatus} from "./status-picker.js";
+import {adoptableHazardTokens, adoptedHazardBody} from "./actors.js";
+import {isNetspaceScene, requireSceneToolsDestination, warnIfNetspace} from "../netspace-scene.js";
 const openHazardEditors = new Set<() => void>();
 const errorText = (e: unknown) => e instanceof Error ? e.message : String(e);
 function mount(dialog: SceneWindow, html: JQuery, handler: (action: string, id: string, form: HTMLFormElement) => Promise<void>): void {
@@ -43,6 +45,7 @@ export async function editTrap(initial?: Hazard, expandEditor = !!initial): Prom
   const scene = initial?.parent ?? canvas.scene;
   if (!scene)
     throw Error("Open a scene first.");
+  requireSceneToolsDestination(scene);
   await ensureSceneToolsFolder("Actor", WORLD_FOLDERS.hazardActorTemplates);
   await loadHazardEditorTemplates();
   const configPath = `/systems/${game.system!.id}/modules/system/config.js`;
@@ -66,6 +69,7 @@ class HazardEditor extends SceneWindow {
   private initialArmed!: boolean;
   private initialHP!: number;
   private savedDraft!: string;
+  private replacementRequested=false;
   private activePopup?: SceneWindow;
   constructor(private readonly scene: Scene, private readonly skillNames: string[], initial?: Hazard, expandEditor = !!initial) {
     super({position:{width:Math.min(expandEditor ? 1040 : 320, window.innerWidth - 40)}});
@@ -143,6 +147,7 @@ class HazardEditor extends SceneWindow {
     presetFiles: () => this.togglePresetFiles(),
     tokenIcon: () => this.chooseTokenIcon(),
     replaceActor: () => this.replaceActor(),
+    adoptActor: () => this.adoptActor(),
     createAP: () => this.createAccessPoint(),
     bodySheet: () => this.openActorSheet(),
     reveal: (id: string) => this.setActorVisibility(id),
@@ -170,7 +175,7 @@ class HazardEditor extends SceneWindow {
   private async editEffect(action: string, id: string): Promise<void> {
     const body=this.scene.tokens.get(this.draft.bodyId);
     const template=foundry.utils.getProperty(body??{},`flags.${MODULE_ID}.hazardActorTemplateId`)??"";
-    if(!body?.actor||template!==this.draft.hazardActorTemplateId){
+    if(!body?.actor||template!==this.draft.hazardActorTemplateId||this.replacementRequested){
       await this.persist();
       this.refresh();
     }
@@ -199,10 +204,33 @@ class HazardEditor extends SceneWindow {
     });
     if (!result)
       return;
+    const savedBody=this.scene.tokens.get(this.d?.config?.bodyId ?? "");
+    if (!savedBody) this.draft.bodyId="";
+    this.replacementRequested=!!savedBody && adoptedHazardBody(savedBody);
     this.draft.hazardActorTemplateId = result.id;
     const template = hazardActorTemplates().find(actor => actor.id === result.id);
     if (template)
       this.draft.tokenIcon = template.prototypeToken?.texture.src || template.img || this.draft.tokenIcon;
+    this.refresh();
+  }
+
+  private async adoptActor(): Promise<void> {
+    if (this.d?.config?.bodyId) throw Error("This hazard already has an Actor.");
+    const token=await this.popup("Use Existing Token",()=>({
+      actorAdoption:true,
+      tokenOptions:adoptableHazardTokens(this.scene).map(doc=>({id:doc.id,name:doc.name,
+        selected:doc.id===this.draft.bodyId}))
+    }),form=>{
+      const id=(form.elements.namedItem("hazardBodyId") as HTMLSelectElement).value;
+      const selected=adoptableHazardTokens(this.scene).find(doc=>doc.id===id);
+      if (!selected) throw Error("Choose an available existing token.");
+      return selected;
+    });
+    if (!token) return;
+    this.draft.bodyId=token.id!;
+    this.draft.hazardActorTemplateId="";
+    this.draft.tokenIcon=token.texture.src || this.draft.tokenIcon;
+    if (this.draft.name==="New hazard") this.draft.name=token.name;
     this.refresh();
   }
 
@@ -375,6 +403,7 @@ class HazardEditor extends SceneWindow {
     if (!await this.discard())
       return;
     const bodyId = this.draft.bodyId;
+    this.replacementRequested=false;
     this.selectedEffect = 0;
     this.draft = editableHazard(portableTrap(preset));
     this.draft.bodyId = bodyId;
@@ -441,8 +470,10 @@ class HazardEditor extends SceneWindow {
       draft: this.draft,
       presetOptions: [["", "Choose preset"], ...presets().map(p => [p.name, p.name])].map(([id, name]) => ({id, name, selected: id === this.selectedPreset})),
       currentActorName: body?.actor?.name ?? "Not created yet",
-      currentTemplateName: templateName(body?.actor ? templateId : this.draft.hazardActorTemplateId),
-      pendingActorTemplate: body?.actor && templateId !== this.draft.hazardActorTemplateId ? templateName(this.draft.hazardActorTemplateId) : "",
+      currentTemplateName:body && (adoptedHazardBody(body) || !this.d?.config?.bodyId)
+        ? "Existing scene token" : templateName(body?.actor ? templateId : this.draft.hazardActorTemplateId),
+      pendingActorTemplate: body?.actor && (this.replacementRequested || templateId !== this.draft.hazardActorTemplateId) ? templateName(this.draft.hazardActorTemplateId) : "",
+      canAdoptActor:!this.d?.config?.bodyId && adoptableHazardTokens(this.scene).length>0,
       accessPoint: view.accessPoint(),
       triggerSummary: view.triggerSummary(),
       targets: view.targets(),
@@ -511,8 +542,9 @@ class HazardEditor extends SceneWindow {
     else
       this.fitCompactPanel();
   };
-  private discard = async () => JSON.stringify(this.draft) === this.savedDraft || await confirmDialog({window: {title: "Unsaved hazard changes"}, content: "<p>Replace the unsaved draft?</p>", rejectClose: false, yes: {default: true}, no: {default: false}});
+  private discard = async () => (!this.replacementRequested && JSON.stringify(this.draft) === this.savedDraft) || await confirmDialog({window: {title: "Unsaved hazard changes"}, content: "<p>Replace the unsaved draft?</p>", rejectClose: false, yes: {default: true}, no: {default: false}});
   private rememberSavedDraft(): void {
+    this.replacementRequested=false;
     this.initialArmed = this.draft.armed;
     this.initialHP = this.draft.hp;
     this.savedDraft = JSON.stringify(this.draft);
@@ -524,7 +556,7 @@ class HazardEditor extends SceneWindow {
     if (current && (current.armed !== this.initialArmed || current.hp !== this.initialHP))
       throw Error("Hazard activation or HP configuration changed. Reopen before saving.");
     try {
-      await saveTrap(this.d, this.draft);
+      await saveTrap(this.d, this.draft,this.replacementRequested);
     }
     catch (error) {
       const stored = trapData(this.d);
@@ -578,11 +610,14 @@ export function registerTrapUI(): void {
   });
   if (!hazardsAvailable())
     return;
+  Hooks.on("preCreateRegionBehavior",(behavior:RegionBehavior)=>{
+    if (String(behavior.type)==="pneuma-scenetools.trap" && warnIfNetspace(behavior.parent?.parent)) return false;
+  });
   Hooks.on("createRegionBehavior", (behavior: RegionBehavior) => {
     if (String(behavior.type) !== "pneuma-scenetools.trap") return;
     enqueue(async () => {
       const region = behavior.parent;
-      if (region && game.user?.isGM && game.users?.activeGM?.id === game.user.id)
+      if (region && !isNetspaceScene(region.parent) && game.user?.isGM && game.users?.activeGM?.id === game.user.id)
         await ensureRegionHazard(region);
     });
   });
@@ -596,6 +631,7 @@ export function registerTrapUI(): void {
     control.dataset.sceneToolsTrap = "";
     control.textContent = hazardForRegion(app.document) ? "Configure hazard" : "Add Scene Tools hazard";
     control.addEventListener("click", () => {
+      if (warnIfNetspace(app.document.parent)) return;
       enqueue(async () => {
         const hazard = await ensureRegionHazard(app.document);
         await editTrap(hazard);

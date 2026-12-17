@@ -9,6 +9,7 @@ import {propose,resolve,applyCombatEffect,activation,registerRuntime,registerBeh
 import {eligible,deviceMoved,scanCamera,proposeTargets} from '../dist/scripts/traps/triggers.js';
 import {validateHazardReadiness} from '../dist/scripts/traps/readiness.js';
 import {applyAction,attackHazard} from '../dist/scripts/traps/resolution.js';
+import {counterButton,counterDeviceAttack,registerHazardCounter} from '../dist/scripts/traps/counter.js';
 globalThis.FormApplication = class {};
 const M='pneuma-scenetools';
 test('counter skill is fixed for new hazards and older preset data',()=>{
@@ -82,6 +83,65 @@ function setup(){
  game.scenes=new Collection([scene]);
  return {scene,target,device,body,region,hazard,calls,makeToken,settings,docs,async hook(name,...args){for(const fn of hooks.get(name)??[])await fn(...args);await enqueue(async()=>{});},t:()=>scene.flags[M].hazards.trap};
 }
+
+test("the wrench counter waits for game time and grants reversible operator control on a native success",async()=>{
+ const f=setup(),player=game.users.get("player"),gm=game.user;
+ Object.assign(f.t(),{disarmDV:12,disarmSeconds:10});
+ Object.assign(f.body.actor,{id:"hazard",ownership:{default:0,player:2}});
+ f.body.actor.testUserPermission=user=>(f.body.actor.ownership[user.id] ?? 0)>=3;
+ f.body.baseActor=f.body.actor;
+ game.actors.set(f.body.actor.id,f.body.actor);
+ let rolls=0,result=12,reserved=0,reply;
+ const skill={id:"elec",name:"Electronics/Security Tech",type:"skill",createRoll(type,actor){
+   assert.equal(type,"skill");assert.equal(actor,f.target.actor);
+   return {resultTotal:result,async roll(){rolls++;}};
+ }};
+ f.target.actor.items.set(skill.id,skill);
+ game.modules.get("pneuma-combattools").api.reserveControlledHazardAttack=async(device,apply,operator)=>{
+   assert.equal(device,f.body);assert.equal(operator,f.target);reserved++;await apply();
+ };
+ const requestPath=`flags.${M}.hazardCounterRequest`,replyPath=`flags.${M}.hazardCounterReply`;
+ player.update=async changes=>{reply?.(JSON.parse(changes[replyPath]));return player;};
+ registerHazardCounter();
+ let sequence=0;
+ const message=(action,revision)=>({id:"request"+(++sequence),action,scene:f.scene.id,device:f.body.id,operator:f.target.id,revision});
+ const send=async(action,revision)=>{
+   const pending=new Promise(resolve=>{reply=resolve;});
+   const changes={};applyChanges(changes,{[requestPath]:JSON.stringify(message(action,revision))});
+   await f.hook("updateUser",player,changes,{},player.id);
+   return pending;
+ };
+ const forged={};applyChanges(forged,{[requestPath]:JSON.stringify(message("start"))});
+ await f.hook("updateUser",player,forged,{},gm.id);
+ assert.equal(f.t().counterAttempts,undefined);
+ assert.match((await send("start")).message,/10 seconds of game time/);
+ let revision=f.t().counterAttempts.player.id;
+ assert.match((await send("finish",revision)).error,/ready in 10 seconds/);
+ assert.equal(rolls,0);
+ game.time.worldTime+=10;
+ assert.match((await send("finish",revision)).message,/Counter failed/);
+ assert.equal(f.t().counterControl,undefined);
+ assert.equal(operational(f.hazard),true);
+ assert.match((await send("start")).message,/Counter started/);
+ revision=f.t().counterAttempts.player.id;
+ result=17;game.time.worldTime+=10;
+ assert.match((await send("finish",revision)).message,/Now controls/);
+ assert.equal(f.body.actor.ownership.player,3);
+ assert.equal(operational(f.hazard),false);
+ game.user=player;
+ assert.equal(counterButton(f.body,f.body).label,"Release hazard control");
+ f.target.actor.name="Operator";
+ const attack=counterDeviceAttack(f.body);
+ assert.equal(attack.operatorName,"Operator");
+ assert.equal(attack.actor,undefined);
+ assert.equal(attack.operatorTokenUuid,undefined);
+ game.user=gm;
+ await attack.commit();
+ assert.equal(reserved,1);
+ assert.match((await send("release",f.t().counterControl.id)).message,/Released control/);
+ assert.equal(f.body.actor.ownership.player,2);
+ assert.equal(operational(f.hazard),true);
+});
 test('portable presets discard scene references, runtime state and executable input',()=>{
  const t={...blankTrap(),armed:true,deviceId:'device',apId:'ap',detected:['pc'],engaged:['pc'],patrol:[{x:1,y:2,elevation:0}],
   actions:[{...blankAction('door'),wallIds:['wall'],x:50}]};

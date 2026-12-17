@@ -1,5 +1,6 @@
 import {MODULE_ID} from "./settings.js";
 import {changesSeatFields} from "./vehicle-seat-changes.js";
+import {isNetspaceScene, requireSceneToolsDestination} from "./netspace-scene.js";
 import {defaults, distance, walkingRoute, nextStop, regionContainsSweep, segmentInsideHull, sweptHull, validateConfig, type PatrolConfig, type Point, type RoutingWorld} from "./patrol-model.js";
 
 import {isVehicleToken} from "./vehicle-rotation.js";
@@ -175,10 +176,11 @@ export function routingWorld(token:TokenDocument, config:PatrolConfig):PatrolWor
   return {bounds:rect,squareSteps,step:squareSteps?scene.grid.size:Math.max(8,scene.grid.size/2),clearHull,canDrive,canMove:(a,b)=>clearHull(sweptHull(a,b,size.width,size.height),a,b)};
 }
 function canRun(token:TokenDocument):boolean {
-  return patrolAuthority() && !!canvas.ready && canvas.scene?.id===token.parent?.id && token.parent?.tokens.get(token.id!)===token && !patrolPaused(token.parent) && runtimeConfig(token).config.enabled && !foundry.utils.getProperty(token,`flags.${MODULE_ID}.vehicleSeat`);
+  return patrolAuthority() && !!canvas.ready && canvas.scene?.id===token.parent?.id && token.parent?.tokens.get(token.id!)===token && !isNetspaceScene(token.parent) && !patrolPaused(token.parent) && runtimeConfig(token).config.enabled && !foundry.utils.getProperty(token,`flags.${MODULE_ID}.vehicleSeat`);
 }
 export async function savePatrol(token:TokenDocument, config:PatrolConfig):Promise<void> {
   if(!game.user?.isGM || token.parent?.tokens.get(token.id!)!==token)throw new Error("Only a GM can configure an existing scene token.");
+  requireSceneToolsDestination(token.parent);
   const value=validateConfig({...config,enabled:config.available!==false && config.enabled});
   if(value.enabled&&isVehicleToken(token)){
     if(token.lockRotation)throw new Error("Unlock vehicle rotation before starting Patrol.");
@@ -522,7 +524,7 @@ export async function tickPatrols(now=Date.now()):Promise<void> {
   walkBudgetMs=WALK_BUDGET_MS;
   try {
     for(const [id,entries] of passages){const live=entries.filter(p=>p.until>now);if(live.length)passages.set(id,live);else passages.delete(id);}
-    if(!patrolAuthority()||!canvas.ready||!canvas.scene){states.clear();return;}
+    if(!patrolAuthority()||!canvas.ready||!canvas.scene||isNetspaceScene(canvas.scene)){states.clear();return;}
     const tokens=activePatrols ? [...activePatrols.values()] : canvas.scene.tokens.contents.filter(token=>runtimeConfig(token).config.enabled);
     const enabled=new Set(tokens.map(token=>token.uuid));
     for(const key of states.keys())if(!enabled.has(key))states.delete(key);
@@ -552,7 +554,7 @@ export function clearPatrolRuntime():void {configs=new WeakMap();activePatrols=u
 export function registerPatrolRuntime():void {
   let generation=0,initialized=false;
   const stop=()=>{generation++;if(timer)clearTimeout(timer);timer=undefined;clearPatrolRuntime();};
-  const runnable=()=>!!activePatrols?.size&&!!canvas.scene&&!patrolPaused(canvas.scene);
+  const runnable=()=>!!activePatrols?.size&&!!canvas.scene&&!isNetspaceScene(canvas.scene)&&!patrolPaused(canvas.scene);
   const start=()=>{
     if(!initialized)return;
     if(!activePatrols)rebuildPatrols();

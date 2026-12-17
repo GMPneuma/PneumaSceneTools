@@ -23,6 +23,7 @@
             <div class="hazard-current-actor"><strong>{{currentActorName}}</strong><p class="notes">Template: {{currentTemplateName}}</p></div>
             {{#if pendingActorTemplate}}<p class="notes">Pending replacement: {{pendingActorTemplate}}. Save Hazard to apply.</p>{{/if}}
             <button type="button" data-action="replaceActor">Replace Hazard Actor</button>
+            {{#if canAdoptActor}}<button type="button" data-action="adoptActor">Use Existing Token</button>{{/if}}
             <div class="hazard-token-preview"><img src="{{draft.tokenIcon}}" alt="Hazard token icon"><input type="hidden" name="tokenIcon" value="{{draft.tokenIcon}}"><button type="button" data-action="tokenIcon">Choose icon</button></div>
           </div>
           {{> "modules/pneuma-scenetools/templates/hazard-access-point.hbs" accessPoint}}

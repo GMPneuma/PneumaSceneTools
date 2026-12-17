@@ -1,6 +1,7 @@
 import {viewPreference} from "./view-preference.js";
 import {ScenePanel} from "./scene-window.js";
 import {MODULE_ID} from "./settings.js";
+import {warnIfNetspace} from "./netspace-scene.js";
 import {patrolAvailable,patrolConfig,patrolStatus,savePatrol,scenePatrolStopped,setScenePatrolStopped} from "./patrol-runtime.js";
 
 function patrolIcon(status:string):string {
@@ -16,7 +17,7 @@ declare global { interface SettingConfig {
   "pneuma-scenetools.patrolNarrow": boolean;
 } }
 export function openPatrolController(edit:(token?:TokenDocument)=>Promise<void>):void {
-  if(!game.user?.isGM||!canvas.scene)return;
+  if(!game.user?.isGM||!canvas.scene||warnIfNetspace(canvas.scene))return;
   if(active){active.bringToFront();return;}
   let narrow=game.settings!.get(MODULE_ID,"patrolNarrow");
   const width=()=>narrow?136:240;

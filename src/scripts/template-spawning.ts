@@ -4,6 +4,7 @@ import {isTemplateActor} from "./mookmaker/folders.js";
 import type {SpawnKind} from "./token-artwork.js";
 import {armoredChassisData, ensureWorldChassis} from "./vehicle-chassis.js";
 import {seatFlag, type SeatLayout} from "./vehicle-seats-model.js";
+import {isNetspaceScene, warnIfNetspace} from "./netspace-scene.js";
 
 const DEFAULT_VEHICLE_IMAGE = `modules/${MODULE_ID}/assets/vehicle-outline.svg`;
 const VEHICLE_TEMPLATE_DEFAULTS_FLAG = "carArtworkAndCleanBike";
@@ -76,6 +77,11 @@ export function registerTemplateSpawning(): void {
     const actor = game.actors?.get(token.actorId ?? "") as Actor | undefined;
     const kind = templateKind(actor);
     if (!kind || !actor) return;
+    if (isNetspaceScene(token.parent)) {
+      // NETTools may build its own token from a native actor kept in a template folder.
+      if (foundry.utils.getProperty(token,"flags.pneuma-nettools")) return;
+      if (warnIfNetspace(token.parent)) return false;
+    }
     if (foundry.utils.getProperty(token, `flags.${MODULE_ID}.artworkSpawned`)) return;
     token.updateSource({delta: {img: token.texture.src}, flags: {[MODULE_ID]: {
       artworkSpawned: true, ...(kind === "mook" ? {CreatedByMookMaker: true} : {CreatedByVehicleTools: true, vehicleFootprint:{width:token.width??1,height:token.height??1}}),

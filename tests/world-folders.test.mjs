@@ -56,7 +56,7 @@ test("Scene and MookMaker startup use one module namespace without duplicate set
   await import("../dist/scripts/main.js");await import("../dist/scripts/mookmaker/entry.js");for (const callback of callbacks.get("init")) callback();
   const api=game.modules.get("pneuma-scenetools").api;
   assert.equal(typeof api.openSceneCreator,"function");assert.equal(api.netArchScanner,undefined);
-  assert.deepEqual(Object.keys(api).sort(),["openModularSceneCreator","openPatrols","openSceneCreator","sceneEffects","traps"]);
+  assert.deepEqual(Object.keys(api).sort(),["hazardCounter","openModularSceneCreator","openPatrols","openSceneCreator","sceneEffects","traps"]);
   assert.equal(typeof api.openPatrols,"function");
   assert.equal(typeof api.openModularSceneCreator,"function");assert.ok(settings.has("modularCollections"));
   assert.equal(typeof api.sceneEffects.apply,"function");

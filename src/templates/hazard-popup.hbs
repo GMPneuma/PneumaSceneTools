@@ -5,6 +5,10 @@
     <div class="form-group"><label for="hazard-replacement-template">Hazard Actor template</label><div class="form-fields"><select id="hazard-replacement-template" name="hazardActorTemplateId">{{#each actorOptions}}<option value="{{id}}" {{#if selected}}selected{{/if}}>{{name}}</option>{{/each}}</select></div></div>
     <p class="notes">Choose a template, then Save Hazard to apply the replacement.</p>
   {{/if}}
+  {{#if actorAdoption}}
+    <div class="form-group"><label for="hazard-adoption-token">Scene token</label><div class="form-fields"><select id="hazard-adoption-token" name="hazardBodyId">{{#each tokenOptions}}<option value="{{id}}" {{#if selected}}selected{{/if}}>{{name}}</option>{{/each}}</select></div></div>
+    <p class="notes">Save Hazard to use this token with its current Actor and equipment.</p>
+  {{/if}}
   <p role="alert"></p>
   <footer>
     <button type="button" data-action="popupCancel">Cancel</button>

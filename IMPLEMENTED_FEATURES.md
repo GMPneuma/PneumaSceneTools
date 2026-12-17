@@ -160,6 +160,8 @@ The Soundboard follows the Playlists sidebar’s folder, playlist, and track ord
 
 ## Hazards and hazard actors (local, unreleased)
 
+- A visible Hazard Actor with a Counter DV offers a wrench in the Combat Tools right-click menu. The selected character rolls Electronics/Security Tech after the configured Counter Time. Success grants temporary control and pauses automatic triggers. Attacks use the Hazard Actor's stats and skills. The wrench also releases control. Automated checks cover the workflow.
+
 - Hazard code organization: the editor and draft popups use native v12 FormApplication windows, Handlebars layouts, and FormDataExtended parsing. Trigger selection, activation processing/state, chat rendering, and effect cleanup are separate modules. CombatTools calls share a typed adapter; action kinds have separate TypeScript shapes, with saved input normalized at the boundary. Unused drawing-mode scaffolding and preset-device placement were removed. Existing GM confirmation, deactivation/card behavior, native attack allowance, layout, and popup cancellation remain covered by local automated/browser fixtures; live Foundry verification is pending.
 - Shared artwork loading uses native FilePicker, ImageHelper, and VideoHelper across spawning, vehicle configuration, MookMaker, and artwork previews. Gear purge protects installation relationships in one pass and uses CPR owned-item lookup with the existing synthetic-reference fallback.
 

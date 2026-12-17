@@ -7,6 +7,7 @@ import {resolve} from "./activation.js";
 import {enqueue} from "./queue.js";
 import {cleanupEffects} from "./effect-cleanup.js";
 import {eligible, proposeTargets, scanCamera, devicesMoved} from "./triggers.js";
+import {releaseHazardCounter} from "./counter.js";
 
 // Preserve existing entry points while keeping implementation responsibilities separate.
 export {activation} from "./activation-state.js";
@@ -24,7 +25,10 @@ async function disableDestroyedHazards(scene:Scene):Promise<void>{
   if(!authority()||!currentScene(scene))return;
   for(const d of traps(scene)){
     const t=trapData(d)!,body=scene.tokens.get(t.bodyId),hp=Number(foundry.utils.getProperty(body?.actor??{},"system.derivedStats.hp.value"));
-    if(t.armed&&body?.actor&&Number.isFinite(hp)&&hp<=0)await updateTrap(d,{armed:false});
+    if(body?.actor&&Number.isFinite(hp)&&hp<=0){
+      if(t.armed)await updateTrap(d,{armed:false});
+      await releaseHazardCounter(d);
+    }
   }
 }
 // Coalesce maintenance only; player actions and damage events retain their ordering.

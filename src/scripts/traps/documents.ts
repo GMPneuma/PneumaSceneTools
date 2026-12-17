@@ -2,9 +2,12 @@ import {hazardsAvailable} from "./dependency.js";
 import {MODULE_ID} from "../settings.js";
 import {blankTrap, portableTrap, validateTrap, validateDevice, type TrapConfig} from "./model.js";
 import {gm, sceneHazard, hazardForRegion, trapData, updateTrap, center, triggerRegion, regionPosition, TRAP_BEHAVIOR, type Hazard} from "./records.js";
-import {createTemplateHazardActor, setHazardHP, removeHazardToken, deleteUnusedHazardActor, intact} from "./actors.js";
+import {adoptableHazardTokens, adoptHazardBody, adoptedHazardBody, createTemplateHazardActor, setHazardHP, removeHazardToken, removeConfiguredHazardBody, deleteUnusedHazardActor, intact} from "./actors.js";
 import {syncAccessPoint} from "./access-points.js";
 import {hazardIssues} from "./readiness.js";
+import {replaceNetDevice, underNetControl} from "./nettools.js";
+import {isNetspaceScene, requireSceneToolsDestination} from "../netspace-scene.js";
+import {counterControl,releaseHazardCounter} from "./counter.js";
 
 // Existing entry points remain available to integrations. Save and rollback orchestration stays here.
 export * from "./records.js";
@@ -35,6 +38,7 @@ export async function locateHazard(d:Hazard):Promise<void>{
   canvas.regions?.activate();object.control({releaseOthers:true});await canvas.animatePan(regionPosition(region));
 }
 export async function ensureBehavior(d:RegionDocument):Promise<void>{
+  requireSceneToolsDestination(d.parent);
   if(d.behaviors.some(b=>String(b.type)===TRAP_BEHAVIOR))return;
   const created=await d.createEmbeddedDocuments("RegionBehavior",[{name:"Scene Tools Hazard",type:TRAP_BEHAVIOR,system:{}}] as never);
   if(!created?.length)throw Error("Hazard behavior creation was cancelled.");
@@ -42,6 +46,7 @@ export async function ensureBehavior(d:RegionDocument):Promise<void>{
 /** Native Region controls create a Scene record and bind it to the existing geometry. */
 export async function ensureRegionHazard(region:RegionDocument):Promise<Hazard>{
   gm();
+  requireSceneToolsDestination(region.parent);
   if(region.parent?.regions.get(region.id!)!==region)throw Error("This Region no longer exists.");
   let hazard=hazardForRegion(region);
   if(!hazard){
@@ -54,13 +59,16 @@ export async function ensureRegionHazard(region:RegionDocument):Promise<Hazard>{
 export const regionBehaviorEnabled=(d:RegionDocument)=>d.behaviors.some(b=>String(b.type)===TRAP_BEHAVIOR&&!b.disabled);
 export function behaviorEnabled(d:Hazard):boolean {const region=triggerRegion(d);return !!region&&regionBehaviorEnabled(region);}
 export function operational(d: Hazard): boolean {
-  if (!hazardsAvailable()) return false;
+  if (!hazardsAvailable() || isNetspaceScene(d.parent)) return false;
   const t = trapData(d); if (!behaviorEnabled(d) || !t?.armed) return false;
+  const body=d.parent.tokens.get(t.bodyId);
+  if (underNetControl(d) || (body && counterControl(body))) return false;
   const region=triggerRegion(d,t);
   return !!region && intact(d) && !hazardIssues(t,d).length;
 }
-export async function saveTrap(d: Hazard, value: TrapConfig): Promise<void> {
+export async function saveTrap(d: Hazard, value: TrapConfig, replaceActor=false): Promise<void> {
   gm(); const t = validateTrap(value), scene = d.parent;
+  requireSceneToolsDestination(scene);
   if (game.scenes?.get(scene.id!) !== scene) throw Error("This scene no longer exists.");
   const current=trapData(d);
   if(current){
@@ -72,8 +80,19 @@ export async function saveTrap(d: Hazard, value: TrapConfig): Promise<void> {
   if(t.triggerRegionId && !scene.regions.has(t.triggerRegionId))throw Error("The saved Trigger Region no longer exists. Delete this hazard and create a new one.");
   const oldBody=scene.tokens.get(current?.bodyId??"");
   if(current?.bodyId && !oldBody?.actor)throw Error("The saved Hazard Actor no longer exists. Delete this hazard and create a new one.");
-  await updateTrap(d,{...t,armed:false});
+  const sameTemplate=!replaceActor && (foundry.utils.getProperty(oldBody??{},`flags.${MODULE_ID}.hazardActorTemplateId`)??"")===t.hazardActorTemplateId;
+  if (oldBody && !sameTemplate) {
+    if (underNetControl(d)) throw Error("Release the device from NET control before replacing its token.");
+    if (counterControl(oldBody)) throw Error("Release hazard control before replacing its token.");
+  }
+  const adopting=!oldBody && t.bodyId ? adoptableHazardTokens(scene).find(token=>token.id===t.bodyId) : undefined;
+  if (!oldBody && t.bodyId && !adopting) throw Error("Choose an available existing token on this scene.");
+  if (adopting) t.hazardActorTemplateId="";
+  // A partially saved draft must not claim a borrowed token before its flags are installed.
+  const pending={...t,bodyId:current?.bodyId ?? "",armed:false};
+  await updateTrap(d,pending);
   if(!t.triggerRegionId){
+    requireSceneToolsDestination(scene);
     const [region]=(await scene.createEmbeddedDocuments("Region",[{name:`${t.name||"Untitled hazard"}-Tigger`,visibility:CONST.REGION_VISIBILITY.GAMEMASTER,shapes:[]}] as unknown as RegionDocument.CreateData[]))??[];
     if(!region)throw Error("Automatic Trigger Region creation was cancelled. The hazard draft is saved.");
     try{await updateTrap(d,{triggerRegionId:region.id});}
@@ -82,8 +101,7 @@ export async function saveTrap(d: Hazard, value: TrapConfig): Promise<void> {
   }
   const trigger=triggerRegion(d,t);if(trigger)await ensureBehavior(trigger);
   // Only the saved body reference identifies this hazard's Actor.
-  const sameTemplate=(foundry.utils.getProperty(oldBody??{},`flags.${MODULE_ID}.hazardActorTemplateId`)??"")===t.hazardActorTemplateId;
-  const body=oldBody?.actor&&sameTemplate?oldBody:undefined;
+  const body=adopting ?? (oldBody?.actor&&sameTemplate?oldBody:undefined);
   let created:TokenDocument|undefined;
   if(body){t.bodyId=body.id!;t.anchor=center(body);}
   else {
@@ -91,16 +109,34 @@ export async function saveTrap(d: Hazard, value: TrapConfig): Promise<void> {
     t.hp=Number(foundry.utils.getProperty(created.actor!,"system.derivedStats.hp.max"));
   }
   const previousHP=body?.actor?foundry.utils.deepClone(foundry.utils.getProperty(body.actor,"system.derivedStats.hp")):undefined;
-  const changeHP=!t.hazardActorTemplateId&&!!body&&t.hp>0&&current?.hp!==t.hp;
-  if(changeHP)await setHazardHP(body!,t.hp);
-  if(hazardIssues(t,d).length)t.armed=false;
-  try{await updateTrap(d,{...t});}
-  catch(error){if(created)await removeHazardToken(created);if(changeHP&&body?.actor)await body.actor.update({"system.derivedStats.hp":previousHP} as object);throw error;}
+  const changeHP=!adopting&&!t.hazardActorTemplateId&&!!body&&t.hp>0&&current?.hp!==t.hp;
+  const commit=()=>{
+    requireSceneToolsDestination(scene);
+    if (created && oldBody && counterControl(oldBody)) throw Error("Release hazard control before replacing its token.");
+    return updateTrap(d,{...t});
+  };
+  try {
+    if (adopting) {
+      await adoptHazardBody(d,adopting);
+      t.hp=Number(foundry.utils.getProperty(adopting.actor!,"system.derivedStats.hp.max")) || 0;
+    }
+    if(changeHP)await setHazardHP(body!,t.hp);
+    if(hazardIssues(t,d).length)t.armed=false;
+    if (created && oldBody) await replaceNetDevice(oldBody,created,commit);
+    else await commit();
+  } catch(error) {
+    if (current && (error as {code?:string})?.code==="NET_DEVICE_CONTROL_ACTIVE") await updateTrap(d,{...current});
+    else if (created || adopting) await updateTrap(d,{...pending,triggerRegionId:t.triggerRegionId});
+    if (adopting && adoptedHazardBody(adopting)) await removeConfiguredHazardBody(adopting);
+    if (created && (error as {code?:string})?.code!=="NET_DEVICE_LINK_ROLLBACK") await removeHazardToken(created);
+    if (changeHP&&body?.actor) await body.actor.update({"system.derivedStats.hp":previousHP} as object);
+    throw error;
+  }
   const token=scene.tokens.get(t.bodyId),actor=token&&game.actors?.get(token.actorId!);
   if(token)await token.update({"texture.src":t.tokenIcon} as object);
   if(actor&&foundry.utils.getProperty(actor,`flags.${MODULE_ID}.hazardOwned`))await actor.update({img:t.tokenIcon,"prototypeToken.texture.src":t.tokenIcon} as object);
   await syncAccessPoint(d);
-  if(created&&oldBody&&oldBody.id!==created.id)await removeHazardToken(oldBody);
+  if(created&&oldBody&&oldBody.id!==created.id)await removeConfiguredHazardBody(oldBody);
 }
 export function presets(): TrapConfig[] {return game.settings!.get(MODULE_ID, "trapPresets").presets;}
 export async function savePreset(t: TrapConfig,actor?:Actor|null): Promise<void> {
@@ -115,18 +151,18 @@ export function hazardDeletionDocuments(d:Hazard,draftAPId=""):{regions:RegionDo
   if(!t)return {regions:[],aps:[],bodies:[]};
   const regions=scene.regions.filter(region=>region.id===triggerRegion(d,t)?.id);
   const aps=scene.tokens.filter(token=>token.id===t?.apId||token.id===draftAPId);
-  const bodies=scene.tokens.filter(token=>token.id===t?.bodyId);
+  const bodies=scene.tokens.filter(token=>token.id===t?.bodyId&&!adoptedHazardBody(token));
   return {regions,aps,bodies};
 }
 /** Keep the disarmed record until all linked document deletions succeed, so failures can be retried. */
 export async function deleteHazard(d:Hazard,draftAPId=""):Promise<void>{
   gm();const scene=d.parent!;if(!trapData(d))return;
+  await releaseHazardCounter(d);
   await updateTrap(d,{armed:false});
-  const {regions,aps,bodies}=hazardDeletionDocuments(d,draftAPId);
+  const {regions,aps}=hazardDeletionDocuments(d,draftAPId);
+  const body=scene.tokens.get(trapData(d)!.bodyId);
   for(const ap of aps){await ap.delete();if(scene.tokens.has(ap.id!))throw Error("Hazard access point deletion was cancelled.");}
-  for(const body of bodies){
-    if(scene.tokens.has(body.id!))await removeHazardToken(body);
-  }
+  if(body&&scene.tokens.has(body.id!))await removeConfiguredHazardBody(body);
   for(const actor of game.actors??[])if(foundry.utils.getProperty(actor,`flags.${MODULE_ID}.hazardOwned`)&&foundry.utils.getProperty(actor,`flags.${MODULE_ID}.hazardSource`)===d.uuid)await deleteUnusedHazardActor(actor);
   for(const region of regions){await region.delete();if(scene.regions.has(region.id!))throw Error("Hazard trigger Region deletion was cancelled.");}
   await scene.update({[`flags.${MODULE_ID}.hazards.-=${d.id}`]:null} as Scene.UpdateData);

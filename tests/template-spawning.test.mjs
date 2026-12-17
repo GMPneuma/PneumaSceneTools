@@ -44,6 +44,22 @@ test("native mook creation with categories skips prompts and synchronizes portra
   hook(env.token,{}, {},game.user.id);hook(env.token,{}, {},"remote");
   env.token.actorLink=true;hook(env.token,{}, {},game.user.id);
 });
+test("Scene Tools template drops warn in NetSpace while NETTools can create its own tokens",async()=>{
+  const env=setup(),folder=await ensureSceneToolsFolder("Actor",WORLD_FOLDERS.mookTemplates);
+  const warnings=[];
+  globalThis.ui={notifications:{warn:message=>warnings.push(message)}};
+  game.actors.set("base",{id:"base",folder});
+  env.scene.flags={"pneuma-nettools":{sourceArchitecture:"Item.arch"}};
+  let hook;
+  globalThis.Hooks={on(_name,fn){hook=fn;}};
+  registerTemplateSpawning();
+  assert.equal(hook(env.token,{}, {},game.user.id),false);
+  assert.match(warnings[0],/NetSpace.*MeatSpace/);
+  env.token.flags["pneuma-nettools"]={runId:"run"};
+  assert.equal(hook(env.token,{}, {},game.user.id),undefined);
+  assert.equal(warnings.length,1);
+  assert.equal(env.token.flags[scope],undefined);
+});
 test("vehicle template is native mook with vehicle Item, created only once by active GM", async () => {
   setup([]);await ensureVehicleTemplate();await ensureVehicleTemplate();
   assert.equal(game.actors.size,1);const vehicle=game.actors.contents[0];

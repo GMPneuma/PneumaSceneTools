@@ -3,6 +3,7 @@ import {scanner} from "./nettools.js";
 import { accessPointTypes, typeImage } from "./nettools.js";
 import { gm, trapData, updateTrap, center, regionPosition, type Hazard } from "./records.js";
 import type { TrapConfig } from "./model.js";
+import {requireSceneToolsDestination} from "../netspace-scene.js";
 export async function syncAccessPoint(d: Hazard): Promise<void> {
   gm();
   const t = trapData(d)!, scene = d.parent!;
@@ -30,6 +31,7 @@ export async function syncAccessPoint(d: Hazard): Promise<void> {
 }
 /** Place an ordinary Scanner AP from the GM's existing native Actor template. */
 export async function createHazardAccessPoint(scene: Scene, t: TrapConfig): Promise<TokenDocument> {
+  requireSceneToolsDestination(scene);
   gm();
   if (!t.name.trim())
     throw Error("Name the hazard first.");
@@ -46,6 +48,7 @@ export async function createHazardAccessPoint(scene: Scene, t: TrapConfig): Prom
   const point = body ? center(body) : region ? regionPosition(region) : canvas.scene?.id === scene.id ? canvas.stage?.pivot : { x: 0, y: 0 };
   const size = scene.grid.size * 0.5;
   const native = await actor.getTokenDocument({ name: t.name, x: (point?.x ?? 0) - size / 2, y: (point?.y ?? 0) - size / 2, elevation: body?.elevation ?? region?.elevation.bottom ?? 0, hidden: true, actorLink: false, appendNumber: false, flags: { [MODULE_ID]: scanner()!.freshAP(t.apType) } });
+  requireSceneToolsDestination(scene);
   const [created] = (await scene.createEmbeddedDocuments("Token", [native.toObject()] as TokenDocument.CreateData[])) ?? [];
   if (!created)
     throw Error("Access point creation was cancelled.");

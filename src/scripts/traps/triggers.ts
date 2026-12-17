@@ -1,6 +1,7 @@
 import {MODULE_ID} from "../settings.js";
 import {requireHazards} from "./dependency.js";
-import {isAP} from "./nettools.js";
+import {requireSceneToolsDestination} from "../netspace-scene.js";
+import {isAP, underNetControl} from "./nettools.js";
 import {type Hazard, authority, center, triggerRegion, effectRegion, operational, regionBehaviorEnabled, TRAP_BEHAVIOR, trapData, traps, syncAccessPoint, updateTrap} from "./documents.js";
 import {hasTrigger, type TrapConfig} from "./model.js";
 import {activation, type Activation} from "./activation-state.js";
@@ -198,6 +199,8 @@ export async function manualTrigger(d: Hazard, tokens: TokenDocument[]): Promise
   requireHazards();
   if (!authority())
     throw Error("Use the active GM client to trigger hazards.");
+  requireSceneToolsDestination(d.parent);
+  if (underNetControl(d)) throw Error("This hazard is under NET control.");
   if (!operational(d))
     throw Error("Complete and activate the hazard before triggering it.");
   if (!tokens.length)

@@ -1,6 +1,7 @@
 import {requireGM} from './modular-scenes.js';
 import {translateContents, type Row} from './modular-model.js';
 import {assertStoredChanges} from './persistence.js';
+import {isNetspaceScene, requireSceneToolsDestination} from "./netspace-scene.js";
 
 type Entry = {before: Row; after: string};
 const history = new WeakMap<Scene, Entry>();
@@ -17,12 +18,14 @@ function signature(data: Row) {
     : Array.isArray(value) && value.every(item => item?._id) ? [...value].sort((a,b) => a._id.localeCompare(b._id)) : value);
 }
 export function canUndoModular(scene: Scene, verify = true): boolean {
+  if (isNetspaceScene(scene)) return false;
   const entry = history.get(scene);
   if (verify && entry && signature(snapshot(scene)) !== entry.after) history.delete(scene);
   return history.has(scene);
 }
 export async function recordModularEdit(scene: Scene, action: () => Promise<unknown>) {
   requireGM();
+  requireSceneToolsDestination(scene);
   const before = snapshot(scene);
   mutations.delete(scene);
   try {
@@ -38,6 +41,7 @@ export async function recordModularEdit(scene: Scene, action: () => Promise<unkn
   } finally {mutations.delete(scene);}
 }
 async function restore(scene: Scene, data: Row) {
+  requireSceneToolsDestination(scene);
   const ids = new Set((data.tiles ?? []).map((tile: Row) => tile._id));
   const extra = scene.tiles.filter(tile => !ids.has(tile.id)).map(tile => tile.id!);
   if (extra.length) await scene.deleteEmbeddedDocuments('Tile', extra);
@@ -62,6 +66,7 @@ async function restore(scene: Scene, data: Row) {
 }
 export async function undoModularEdit(scene: Scene) {
   requireGM();
+  requireSceneToolsDestination(scene);
   if (!canUndoModular(scene)) throw new Error('No undo available. The scene may have changed outside the creator.');
   const entry = history.get(scene)!, current = snapshot(scene);
   try {await restore(scene, entry.before);history.delete(scene);}

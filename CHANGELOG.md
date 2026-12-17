@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.0.4 - 2026-12-16
+
+- Add Electronics/Security Tech counters for configured hazards. Success grants temporary ownership and pauses automatic triggers. Operated hazards use their own attack stats.
+- Keep NET Control Node links when a Hazard Actor is replaced, and reveal linked hazards when a player takes NET control.
+- Reject Scene Tools placement and creation in NetSpace scenes and explain the restriction to the GM.
+
 ## 2.0.3 - 2026-12-16
 
 - Add a GM Soundboard menu beside Players in the Visual Tools 2.0.2 Bottom Dock Bar.

@@ -1,6 +1,7 @@
 import {MODULE_ID} from "./settings.js";
 import {changesSeatFields} from "./vehicle-seat-changes.js";
 import {ensureSceneToolsFolder} from "./world-folders.js";
+import {isNetspaceScene, requireSceneToolsDestination} from "./netspace-scene.js";
 
 export type PinTemplate = {journalId: string; imagePageId: string; descriptionPageId: string; sections: string;}
 export interface PinInfo {imagePageId: string; descriptionPageId: string; imageSrc?:string; sections: string; hover: boolean; category: string;}
@@ -23,7 +24,7 @@ export function validatePinDefaults(value:PinDefaults):void {
 declare global {interface SettingConfig {"pneuma-scenetools.pinTemplate": PinTemplate;}}
 export const EMPTY_TEMPLATE: PinTemplate = {journalId:"",imagePageId:"",descriptionPageId:"",sections:""};
 export function pinningEnabled(scene: Scene | null | undefined): boolean {
-  return Boolean(scene && foundry.utils.getProperty(scene,`flags.${MODULE_ID}.mapPinning`));
+  return Boolean(scene && !isNetspaceScene(scene) && foundry.utils.getProperty(scene,`flags.${MODULE_ID}.mapPinning`));
 }
 export function pinningChanged(changes: object): boolean {
   return changesSeatFields(changes, [`flags.${MODULE_ID}.mapPinning`]);
@@ -33,6 +34,7 @@ export function pinInfo(note: NoteDocument): PinInfo | undefined {
 }
 function requireGM(scene?: Scene): void {
   if (!game.user?.isGM) throw new Error("Only GMs can manage map pins.");
+  requireSceneToolsDestination(scene);
   if (scene && !pinningEnabled(scene)) throw new Error("Enable Scene Tools Map POI on this scene first.");
 }
 let defaultPending: Promise<JournalEntry> | undefined;

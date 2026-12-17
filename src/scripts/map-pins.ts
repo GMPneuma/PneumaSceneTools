@@ -3,6 +3,7 @@ import {NativeFilePicker} from "./file-picker.js";
 import {confirmDialog} from "./scene-dialog.js";
 import {ScenePanel, SceneWindow} from "./scene-window.js";
 import {addSceneButton, type SceneTools} from "./scene-controls.js";
+import {isNetspaceScene, warnIfNetspace} from "./netspace-scene.js";
 import {installPinScaling} from "./map-pins-scale.js";
 import {registerPinJournal} from "./map-pin-journal.js";
 import {openPinTransfer} from "./map-pin-transfer-ui.js";
@@ -304,7 +305,7 @@ class PinDefaultsMenu extends SceneWindow {
 }
 
 export async function openMapPins(scene:Scene,editing?:NoteDocument,position?:{x:number;y:number}):Promise<void> {
-  if(!game.user?.isGM||!pinningEnabled(scene))return;
+  if(!game.user?.isGM||warnIfNetspace(scene)||!pinningEnabled(scene))return;
   if(editing){editing.sheet?.render(true);return;}
   if(position)return openPinCreation(scene,position);
   const existing=managers.get(scene.id!);if(existing?.rendered){existing.bringToFront();return;}
@@ -328,6 +329,7 @@ export async function openMapPins(scene:Scene,editing?:NoteDocument,position?:{x
     bulk.addEventListener("click",()=>{void openPinStyleEditor(scene,selectedIds()).catch(cause=>{message.textContent=error(cause);});});
     root.querySelector('[data-action="defaults"]')!.addEventListener("click",()=>{void openPinDefaults().catch(e=>{message.textContent=error(e);});});
     root.querySelector('[data-action="place"]')!.addEventListener("click",()=>{
+      if(warnIfNetspace(scene))return;
       if(canvas.scene?.id!==scene.id){message.textContent="View this scene before placing a pin.";return;}
       void dialog.close().then(()=>{canvas.notes?.activate();placementSceneId=scene.id!;ui.notifications?.info("Click the map to place a pin. Press Escape to cancel.");});
     });
@@ -353,7 +355,7 @@ export async function openMapPins(scene:Scene,editing?:NoteDocument,position?:{x
 }
 
 async function openPinCreation(scene:Scene,position:{x:number;y:number}):Promise<void> {
-  if(!game.user?.isGM||!pinningEnabled(scene))return;
+  if(!game.user?.isGM||warnIfNetspace(scene)||!pinningEnabled(scene))return;
   const existing=creationSheets.get(scene.id!);if(existing?.rendered){existing.bringToFront();return;}
   const {journal,config}=await getPinTemplate();
   validateTemplate(journal,config);
@@ -453,6 +455,7 @@ export function installPinPlacement():void {
     const scene=canvas.scene;
     const nativeCreate=game.activeTool==="journal";
     const armed=placementSceneId===scene?.id;
+    if(armed&&warnIfNetspace(scene)){placementSceneId=undefined;return;}
     if(!game.user?.isGM||!pinningEnabled(scene)||(!armed&&!nativeCreate))return wrapped(event);
     const point=event.interactionData?.origin??(canvas.stage?event.getLocalPosition?.(canvas.stage):undefined);
     const existing=point?canvas.notes?.placeables?.find(note=>note.visible&&note.bounds.contains(point.x,point.y)):canvas.notes?.hover;
@@ -516,11 +519,12 @@ export function registerMapPins():void {
     const target=html.querySelector<HTMLElement>('.tab[data-tab="basic"]');
     if(!target)return;
     const group=document.createElement("div");group.className="form-group pneuma-scene-pinning";
-    group.innerHTML=`<label>Scene Tools Map POI</label><div class="form-fields"><input type="checkbox" name="flags.${MODULE_ID}.mapPinning" ${pinningEnabled(app.document)?"checked":""}></div><p class="notes">Enable the city icon picker, template journals, and hover previews for this scene.</p>`;
+    const netspace=isNetspaceScene(app.document);
+    group.innerHTML=`<label>Scene Tools Map POI</label><div class="form-fields"><input type="checkbox" name="flags.${MODULE_ID}.mapPinning" ${netspace?"disabled":pinningEnabled(app.document)?"checked":""}></div><p class="notes">${netspace?"Map POIs are only available on MeatSpace scenes.":"Enable the city icon picker, template journals, and hover previews for this scene."}</p>`;
     target.append(group);
   });
   Hooks.on("getSceneControlButtons", (controls: SceneTools) => {
-    if (!pinningEnabled(canvas.scene)) return;
+    if (!isNetspaceScene(canvas.scene) && !pinningEnabled(canvas.scene)) return;
     addSceneButton(controls, "notes", "pneuma-map-pins", "Scene Tools Map POI", "fas fa-map-location-dot", () => {
       placementSceneId = undefined;
       const scene = canvas.scene;
@@ -530,8 +534,8 @@ export function registerMapPins():void {
   Hooks.on("getSceneContextOptions",(_directory:unknown,options:{name:string;icon:string;condition:(row:HTMLElement)=>boolean;callback:(row:HTMLElement)=>void}[])=>{
     const sceneFor=(row:HTMLElement)=>game.scenes?.get(row.dataset.entryId ?? "", {invalid:false});
     options.push({name:"Scene Tools Map POI",icon:'<i class="fas fa-map-pin"></i>',
-      condition:row=>Boolean(game.user?.isGM && pinningEnabled(sceneFor(row))),
-      callback:row=>{const scene=sceneFor(row);if(game.user?.isGM && scene && pinningEnabled(scene))void openMapPins(scene).catch(e=>ui.notifications?.error(error(e)));}
+      condition:row=>{const scene=sceneFor(row);return Boolean(game.user?.isGM && (pinningEnabled(scene)||isNetspaceScene(scene)));},
+      callback:row=>{const scene=sceneFor(row);if(game.user?.isGM && scene)void openMapPins(scene).catch(e=>ui.notifications?.error(error(e)));}
     });
   });
   Hooks.on("renderNoteConfig",renderPinConfig);

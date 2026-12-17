@@ -2,6 +2,7 @@ import {MODULE_ID} from "./settings.js";
 import {assertStoredChanges} from "./persistence.js";
 import {basename, gridSuggestions, gridSizeMarker, list, positive, record, resolveAsset, universalScene, type Data, type ImportFile} from "./scene-data.js";
 import {isVideo, matchingOverlays, parentPath} from "./matching.js";
+import {requireSceneToolsDestination} from "./netspace-scene.js";
 
 export interface PreparedScene {
   map: string;
@@ -53,6 +54,7 @@ export function enableSceneOverrides(scene: PreparedScene, files: string[]): voi
 }
 
 export async function prepareScene(map: string, selected: ImportFile | undefined, files: string[], paired: boolean, mode: "json" | "edit", signal = new AbortController().signal): Promise<PreparedScene> {
+  if (selected?.kind==="Foundry Scene") requireSceneToolsDestination(selected.data);
   const dimensions = await imageDimensions(map,signal);
   if (selected?.kind === "Foundry Scene" && Number.parseInt(String(record(selected.data._stats).coreVersion), 10) > 13) {
     throw new Error("This Scene export targets a newer Foundry version. Choose a Foundry v13 or earlier export, or create the scene from the image.");
@@ -181,6 +183,7 @@ export function buildScene(scene: PreparedScene, form: FormData, index: number):
 
 /** Apply only supported overrides after the complete native JSON import has finished. */
 export async function applySceneOverrides(scene: Scene, draft: PreparedScene, desired: Data) {
+  requireSceneToolsDestination(scene);
   const imported = scene.toObject() as unknown as Data, changes: Data = {};
   const fields = draft.useJson ? ["background.src"] : ["name","width","height","background.src","grid.type","grid.size","grid.distance","grid.units",
     "grid.style","grid.thickness","grid.color","grid.alpha","padding",
@@ -205,6 +208,7 @@ export async function applySceneOverrides(scene: Scene, draft: PreparedScene, de
       if (current && value !== undefined && value !== foundry.utils.getProperty(current,path)) updates.push({_id:data._id,[path]:value});
     }
     if (updates.length) {
+      requireSceneToolsDestination(scene);
       await scene.updateEmbeddedDocuments(type,structuredClone(updates));
       const saved = scene.toObject() as unknown as Data;
       for (const update of updates) assertStoredChanges(list(saved[collection]).find(item => record(item)._id === update._id) as object | undefined, update);
@@ -212,6 +216,7 @@ export async function applySceneOverrides(scene: Scene, draft: PreparedScene, de
   }
   const addedTiles = list(desired.tiles).slice(list(draft.data.tiles).length);
   if (addedTiles.length) {
+    requireSceneToolsDestination(scene);
     const created = await scene.createEmbeddedDocuments("Tile",structuredClone(addedTiles) as TileDocument.CreateData[]);
     if (created?.length !== addedTiles.length) throw new Error("Scene overlay creation was cancelled or only partially saved.");
     const saved = list((scene.toObject() as unknown as Data).tiles);

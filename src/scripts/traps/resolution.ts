@@ -2,6 +2,7 @@ import {executeHazardAttack} from "./combat-tools.js";
 import {MODULE_ID} from "../settings.js";
 import {type Hazard, gm, trapData, createHazardToken, removeHazardToken} from "./documents.js";
 import {blankAction, type TrapAction, type ActionOf} from "./model.js";
+import {requireSceneToolsDestination} from "../netspace-scene.js";
 
 export async function attackHazard(d: Hazard, token: TokenDocument, action: ActionOf<"attack">): Promise<{status: "started"; messageId: string} | {status: "cancelled" | "spent"}> {
   gm(); const t = trapData(d)!;
@@ -37,7 +38,9 @@ export async function rollAmount(formula: string, actor: Actor): Promise<number>
   return Math.max(0, Math.floor(roll.total!));
 }
 export async function applyAction(d: Hazard, token: TokenDocument, action: TrapAction, receipt: string, rolled?:number, conditionToken?:string): Promise<void> {
-  gm(); const actor = token.actor, scene = d.parent!;
+  gm();
+  requireSceneToolsDestination(d.parent);
+  const actor = token.actor, scene = d.parent!;
   if (!actor || !scene.tokens.has(token.id!)) throw Error("The target no longer exists.");
   if (action.kind === "notice") return;
   if(action.kind==="direct"){
@@ -53,6 +56,7 @@ export async function applyAction(d: Hazard, token: TokenDocument, action: TrapA
       const effects=template.effects.filter(e=>!e.disabled).map(e=>e.toObject());
       const native=await template.getTokenDocument({x:token.x+(token.width??1)*scene.grid.size,y:token.y,elevation:token.elevation,hidden:token.hidden,width:0.5,height:0.5,actorLink:false,
         flags:{[MODULE_ID]:{artworkSpawned:true,hazardCondition:{region:d.uuid,target:token.uuid,receipt,templateActorId:template.id,retainWithoutEffects:!effects.length}}}} as object);
+      requireSceneToolsDestination(scene);
       const [instance]=(await scene.createEmbeddedDocuments("Token",[native.toObject()] as TokenDocument.CreateData[]))??[];
       if(!instance)throw Error("Condition instance creation was cancelled.");
       try{

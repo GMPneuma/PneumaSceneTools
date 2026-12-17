@@ -2,12 +2,16 @@ import {MODULE_ID} from './settings.js';
 import {pinningEnabled} from './map-pins-data.js';
 import {ensureSceneToolsFolder} from './world-folders.js';
 import {exportPageSections,sectionsHTML,sectionImageHTML,type SectionImage} from './map-pin-sections.js';
+import {requireSceneToolsDestination} from "./netspace-scene.js";
 
 type Data=Record<string,unknown>;
 interface Page {key:string;data:Data;sections?:Record<string,string>;image?:SectionImage}
 interface Journal {key:string;data:Data;pages:Page[]}
 export interface PinBundle {format:'pneuma-scenetools-map-pins';version:1;scene:{name:string};journals:Journal[];notes:{journal:string|null;page:string|null;data:Data}[]}
-function requireGM(scene:Scene):void {if(!game.user?.isGM||!pinningEnabled(scene))throw Error('Only GMs can transfer pins on enabled Map POI scenes.');}
+function requireGM(scene:Scene):void {
+  requireSceneToolsDestination(scene);
+  if(!game.user?.isGM||!pinningEnabled(scene))throw Error('Only GMs can transfer pins on enabled Map POI scenes.');
+}
 function clean(source:Data):Data {
   const omitted=new Set(['_id','_stats','folder','ownership','pages','entryId','pageId']);
   const data=structuredClone(Object.fromEntries(Object.entries(source).filter(([key])=>!omitted.has(key))));

@@ -9,6 +9,7 @@ import {prepareScene, buildScene, applySceneOverrides, type PreparedScene} from 
 import {ensureSceneToolsFolder, WORLD_FOLDERS} from "./world-folders.js";
 import {refreshSceneThumbnail} from "./scene-thumbnail.js";
 import {SceneFolderPicker} from "./scene-folder-picker.js";
+import {isNetspaceScene, requireSceneToolsDestination} from "./netspace-scene.js";
 
 const rootElement = (html: JQuery | HTMLElement) => html instanceof HTMLElement ? html : html[0]!;
 function appearance(data: Record<string, unknown>) {
@@ -214,6 +215,8 @@ export class SceneCreator extends SceneWindow {
         if (!data[i]) continue;
         const draft = this.scenes[i]!, payload = data[i]!;
         let scene = draft.pending ? game.scenes?.get(draft.pending) : undefined;
+        requireSceneToolsDestination(scene);
+        requireSceneToolsDestination(draft.imported ? draft.source : payload);
         if (!scene) {
           const initial = draft.imported ? {name:draft.defaults.name,width:draft.defaults.width,height:draft.defaults.height,grid:draft.data.grid,active:false,folder:folder.id} : {...payload,folder:folder.id};
           scene = await Scene.create(initial as Scene.CreateData);
@@ -255,7 +258,7 @@ export class SceneCreator extends SceneWindow {
     for (const draft of this.scenes) {
       if (!draft.pending || draft.created) continue;
       const scene = game.scenes?.get(draft.pending);
-      if (scene) { await scene.delete(); if (game.scenes?.has(draft.pending)) throw new Error("Incomplete Scene could not be deleted"); }
+      if (scene && !isNetspaceScene(scene)) { await scene.delete(); if (game.scenes?.has(draft.pending)) throw new Error("Incomplete Scene could not be deleted"); }
       draft.pending = undefined;
     }
   }

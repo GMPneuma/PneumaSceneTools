@@ -3,6 +3,7 @@ import {canUndoModular, recordModularEdit, undoModularEdit} from './modular-undo
 import {cellTile, expandModularScene, shrinkModularScene, modularLayout, modularOrigin, requireGM, rotateModularTile, removeModularTile} from "./modular-scenes.js";
 import type {Direction} from "./modular-model.js";
 import {assertStoredChanges} from "./persistence.js";
+import {requireSceneToolsDestination} from "./netspace-scene.js";
 
 type Picker = (scene: Scene, column: number, row: number) => void;
 let editing: {scene: Scene; column: number; row: number; picker: Picker} | undefined;
@@ -12,7 +13,7 @@ let frame = 0;
 export function setModularCanvasBusy(value: boolean) {busy = value; root?.querySelectorAll('button').forEach(button => {button.disabled = value || button.dataset.atMinimum === 'true';});}
 export function stopModularCanvas() {editing = undefined; root?.remove(); root = undefined;cancelAnimationFrame(frame);}
 export function startModularCanvas(scene: Scene, picker: Picker, column = 0, row = 0) {
-  requireGM(); editing = {scene, column, row, picker}; refreshModularCanvas();
+  requireGM(); requireSceneToolsDestination(scene); editing = {scene, column, row, picker}; refreshModularCanvas();
 }
 /** Screen-space controls follow world coordinates; no scene documents are created for the UI. */
 export function refreshModularCanvas() {
