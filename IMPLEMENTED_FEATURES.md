@@ -49,6 +49,8 @@ The Soundboard follows the Playlists sidebar’s folder, playlist, and track ord
 - Mook Maker has ordered three-part RollTable names, per-artwork-category overrides, instant rerolls, and a manual dialog with three table choices, Generate, editable name, and Save. The left Mook section uses Name/generation, Role/Level/Promote, and Display Name/Disposition rows. Names remain drafts until Apply.
 
 - Scene Tools HUD icon sizing now samples native icon buttons instead of larger numeric controls such as elevation.
+- Scene Tools HUD icon color applies to both control groups, including the right-side vehicle Enter/Exit button.
+- Vehicle Enter/Exit sits below the native right-hand HUD controls when the NET Tools Interface shares the HUD, including through Combat Tools.
 
 - Scene Tools HUD settings cover shared controls; configured patrol tokens have GM-only Edit Patrol and Start/Stop Patrol controls in the left HUD, with the toggle refreshed when the saved patrol changes.
 

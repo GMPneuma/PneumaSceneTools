@@ -179,7 +179,7 @@ try {
  await page.locator('.pneuma-vehicle-config button[type="submit"]').click();await page.waitForFunction(()=>!document.querySelector('.pneuma-vehicle-config'));
  assert.deepEqual(await page.evaluate(()=>[vehicle.actor.system.derivedStats.hp.value,vehicle.actor.items[0].system.bodyLocation.ablation,vehicle.actor.system.stats.move.value]),[32,4,10]);
  await page.evaluate(async()=>{
-   const {styleVehicleHud,registerVehicleHudStyle}=await import('/modules/pneuma-scenetools/scripts/vehicle-hud-style.js');
+   const {hudButton,hudControls,styleVehicleHud,registerVehicleHudStyle}=await import('/modules/pneuma-scenetools/scripts/vehicle-hud-style.js');
    const previous={settings:game.settings,modules:game.modules,data:foundry.data};
    const root=document.createElement('div');root.id='token-hud';root.innerHTML='<div class="col left"><div class="pneuma-vehicle-controls"><div class="control-icon"><span class="pneuma-car-gear"><i class="fa-car"></i></span></div></div></div>';document.body.append(root);
    const native=document.createElement('div');
@@ -199,10 +199,27 @@ try {
    for(const prop of ['width','height','margin','padding'])if(getComputedStyle(button)[prop]!==getComputedStyle(native)[prop])throw Error('Native HUD geometry mismatch: '+prop);
    const icon=button.querySelector('.pneuma-car-gear');
    if(getComputedStyle(icon).fontSize!=='20px')throw Error('Native icon size mismatch');
-   mode='custom';styleVehicleHud(root);if(getComputedStyle(icon).color!=='rgb(18, 52, 86)')throw Error('Custom icon color missing');
+   const rightColumn=document.createElement('div');rightColumn.className='col right';root.append(rightColumn);
+   const seat=hudButton('Enter/Exit vehicle','<i class="fa-chair"></i>');hudControls(root,'right').append(seat);
+   const seatIcon=seat.querySelector('i');
+   const nativeColor=getComputedStyle(seatIcon).color;
+   mode='custom';styleVehicleHud(root);
+   if([icon,seatIcon].some(glyph=>getComputedStyle(glyph).color!=='rgb(18, 52, 86)'))throw Error('Custom icon color missing');
    root.style.setProperty('--pneuma-cth-icon-color','#abcdef');mode='combat';styleVehicleHud(root);
-   if(getComputedStyle(icon).color!=='rgb(171, 205, 239)')throw Error('Combat icon color mismatch');
-   mode='native';styleVehicleHud(root);if(root.querySelector('.pneuma-vehicle-controls').style.getPropertyValue('--vehicle-hud-color'))throw Error('Native color override retained');
+   if([icon,seatIcon].some(glyph=>getComputedStyle(glyph).color!=='rgb(171, 205, 239)'))throw Error('Combat icon color mismatch');
+   mode='native';styleVehicleHud(root);
+   if(getComputedStyle(seatIcon).color!==nativeColor || root.querySelector('.pneuma-vehicle-controls').style.getPropertyValue('--vehicle-hud-color'))throw Error('Native color override retained');
+   const seatGroup=seat.parentElement;
+   const nativeRight=hudButton('Native action','');rightColumn.prepend(nativeRight);
+   const checkSeatPlacement=()=>{
+     const columnBox=rightColumn.getBoundingClientRect(),seatBox=seat.getBoundingClientRect();
+     if(seatBox.left<columnBox.left || seatBox.right>columnBox.right || seatBox.top<nativeRight.getBoundingClientRect().bottom)throw Error('Vehicle action is outside the native right column');
+   };
+   const netColumn=document.createElement('div');netColumn.className='col right pnt-interface-column';
+   rightColumn.append(netColumn);checkSeatPlacement();netColumn.remove();
+   netColumn.className='col right pneuma-combat-column';netColumn.innerHTML='<button data-self-interface-toggle>Interface</button>';
+   rightColumn.prepend(netColumn);checkSeatPlacement();netColumn.remove();
+   if(getComputedStyle(seatGroup).position!=='absolute')throw Error('Vehicle-only HUD placement changed');
    root.remove();game.settings=previous.settings;game.modules=previous.modules;foundry.data=previous.data;
  });
  assert.deepEqual(errors,[]);

@@ -95,7 +95,7 @@
 .pneuma-artwork-manager aside {display:flex;flex-direction:column;min-height:0;border-right:1px solid var(--color-border-light-primary,currentColor);}
 .pneuma-artwork-manager aside>[data-count] {padding:7px 10px;border-top:1px solid var(--color-border-light-primary,currentColor);}
 .pneuma-artwork-manager .artwork-list {flex:1;overflow-y:auto;min-height:0;padding:4px;}
-.pneuma-artwork-manager .artwork-entry {height:auto;min-height:52px;display:flex;align-items:center;gap:8px;text-align:left;width:100%;padding:7px 9px;margin:0 0 3px;line-height:1.4;}
+.pneuma-artwork-manager .artwork-entry {height:auto;min-height:52px;display:flex;align-items:center;justify-content:flex-start;gap:8px;text-align:left;width:100%;padding:7px 9px;margin:0 0 3px;line-height:1.4;}
 .pneuma-artwork-manager .artwork-entry-label {display:flex;flex-direction:column;min-width:0;}
 .pneuma-artwork-manager .artwork-entry-thumbnail {width:36px;height:36px;flex:none;object-fit:contain;border:0;}
 .pneuma-artwork-manager .artwork-entry.selected {outline:2px solid currentColor;outline-offset:-2px;font-weight:bold;}
@@ -459,4 +459,10 @@
 .application:where(.pneuma-scene-window, :has(.pneuma-scene-panel-body)) :is(.sheet-footer, .pneuma-scene-save-footer, .ap-type-footer, .pneuma-mook-maker-form-actions, .hazard-popup > footer) { position: sticky; bottom: 0; z-index: 1; flex-shrink: 0; padding: 6px; background: var(--background, var(--color-cool-5, #20232a)); }
 
 #token-hud > .col.right > .pneuma-vehicle-controls {position:absolute;display:flex;flex-direction:column;align-items:center;justify-content:center;left:100%;right:auto;top:0;height:100%;width:100%;pointer-events:all;}
+#token-hud > .col.right:has(> .pnt-interface-column, > .pneuma-combat-column :is(.pnt-interface-control, [data-self-interface-toggle])) > .pneuma-vehicle-controls[data-hud-side="right"] {
+  position: static;
+  width: 100%;
+  height: auto;
+  flex: none;
+}
 #token-hud > .pneuma-vehicle-controls[data-hud-side="right"] {left:100%;right:auto;}

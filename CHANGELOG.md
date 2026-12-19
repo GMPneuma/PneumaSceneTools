@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.0.5 - 2026-12-19
+
+- Apply the selected vehicle HUD icon color to all vehicle control groups and preserve native button styling when the HUD opens.
+
 ## 2.0.4 - 2026-12-16
 
 - Add Electronics/Security Tech counters for configured hazards. Success grants temporary ownership and pauses automatic triggers. Operated hazards use their own attack stats.

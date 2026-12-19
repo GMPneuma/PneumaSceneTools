@@ -28,7 +28,8 @@ export function hudButton(label: string, markup: string): HTMLButtonElement {
 }
 
 export function styleVehicleHud(root:HTMLElement):void {
-  const controls=root.querySelector<HTMLElement>('.pneuma-vehicle-controls');
+  const groups=root.querySelectorAll<HTMLElement>('.pneuma-vehicle-controls');
+  const controls=groups[0];
   if(!controls)return;
   // Attribute controls (such as elevation) use larger numeric text than HUD icons.
   // Match an actual native icon button, not the first control in the column.
@@ -47,8 +48,10 @@ export function styleVehicleHud(root:HTMLElement):void {
   const color=mode==='combat' && game.modules?.get('pneuma-combattools')?.active
     ? 'var(--pneuma-cth-icon-color, currentColor)'
     : mode==='custom'?game.settings?.get(MODULE_ID,'vehicleHudColor'):undefined;
-  if(color)controls.style.setProperty('--vehicle-hud-color',color);
-  else controls.style.removeProperty('--vehicle-hud-color');
+  for(const group of groups){
+    if(color)group.style.setProperty('--vehicle-hud-color',color);
+    else group.style.removeProperty('--vehicle-hud-color');
+  }
 }
 
 export function registerVehicleHudStyle():void {
