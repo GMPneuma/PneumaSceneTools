@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {Collection,getPath,applyChanges} from './netarch/helpers.mjs';
 import {blankTrap,blankAction,validateAction,validateTrap,parsePresets,exportPresets,validateDevice} from '../dist/scripts/traps/model.js';
-import {setHazardRegionVisibility,locateHazard,deleteHazard,sceneHazard,traps,findHazard,resolveHazard,operational,hazardIssues,saveTrap,syncAccessPoint,ensureBehavior,TRAP_BEHAVIOR,ensureRegionHazard,updateTrap,createHazardToken,setHazardHP,cleanupHazardActor,createHazardAccessPoint} from '../dist/scripts/traps/documents.js';
+import {setHazardRegionVisibility,locateHazard,deleteHazard,sceneHazard,traps,trapData,findHazard,resolveHazard,operational,hazardIssues,saveTrap,syncAccessPoint,ensureBehavior,TRAP_BEHAVIOR,ensureRegionHazard,updateTrap,createHazardToken,setHazardHP,cleanupHazardActor,createHazardAccessPoint} from '../dist/scripts/traps/documents.js';
 import {propose,resolve,applyCombatEffect,activation,registerRuntime,registerBehavior,regionEvent,enqueue,cameraSees,cleanupEffects,manualTrigger,card} from '../dist/scripts/traps/runtime.js';
 import {eligible,deviceMoved,scanCamera,proposeTargets} from '../dist/scripts/traps/triggers.js';
 import {validateHazardReadiness} from '../dist/scripts/traps/readiness.js';
@@ -54,7 +54,7 @@ function setup(){
    regions:new Collection(),tokens:new Collection(),walls:new Collection(),updateEmbeddedDocuments:async()=>[],
    createEmbeddedDocuments:async(_type,data)=>data.map(entry=>{
      if(_type==='Region'){
-       const id='region'+(++sequence),r=add({...region,...entry,id,uuid:'Scene.s.Region.'+id,flags:structuredClone(entry.flags??{}),behaviors:new Collection(),tokens:new Set()});
+       const id='region'+(++sequence),r=add({...region,...entry,elevation:entry.elevation??{bottom:-Infinity,top:Infinity},id,uuid:'Scene.s.Region.'+id,flags:structuredClone(entry.flags??{}),behaviors:new Collection(),tokens:new Set()});
        r.createEmbeddedDocuments=async(kind,entries)=>entries.map(e=>{const behavior={...e,id:'behavior'+(++sequence)};r.behaviors.set(behavior.id,behavior);return behavior;});
        r.delete=async()=>scene.regions.delete(id);scene.regions.set(id,r);return r;
      }
@@ -302,6 +302,22 @@ test('damage requires a separate confirmation after rolling and stale double-cli
  await assert.rejects(()=>applyCombatEffect(m.id,0,'effect-card'),/Roll the effect/);
  await applyCombatEffect(m.id,0,'effect-card',8);assert.equal(f.calls.damage.length,1);
 });
+test('NET commands skip hazard chat scans while role changes and GM handoffs refresh pending cards',async()=>{
+ const f=setup();registerRuntime();
+ const gm=game.user, player=game.users.get('player');
+ let reads=0, refreshed=0;
+ ui.chat={updateMessage(){refreshed++;}};
+ game.messages.set('pending',{get flags(){reads++;return {[M]:{trapActivation:{kind:'trap',state:'pending'}}};}});
+ for(let n=0;n<10;n++){
+   await f.hook('updateUser',player,{_id:player.id,flags:{'pneuma-nettools':{request:String(n)}}});
+   await f.hook('updateUser',player,{'flags.pneuma-nettools.reply':String(n)});
+ }
+ assert.equal(reads,0);
+ await f.hook('updateUser',gm,{role:4,'flags.pneuma-nettools.reply':'reply'});
+ assert.equal(refreshed,1);
+ await f.hook('userConnected',gm,true);
+ assert.equal(refreshed,2);
+});
 test('end-on-damage effects remove only owned effects after actual HP loss',async()=>{
  const f=setup();registerRuntime();await f.hook('canvasReady');
  await applyAction(f.hazard,f.target,{...blankAction('status'),status:'prone',endOnDamage:true},'wake');
@@ -318,10 +334,12 @@ test('fall effects only lower elevation; door effects only close doors',async()=
 });
 test('Scanner link uses native AP flags/icons and follows the physical device',async()=>{
  const f=setup();Object.assign(f.t(),{deviceId:'device',apType:'camera'});
+ f.region.elevation={bottom:-Infinity,top:-5};canvas.regions={get:()=>({center:{x:100,y:100}})};
  const apModule="pneuma-nettools";
  game.modules.set(apModule,{active:true,api:{netArchScanner:{accessPointTypes:()=>[{id:"camera",label:"Camera"}],freshAP:type=>({accessPoint:true,type}),typeImage:()=>"camera.svg"}}});
  const template={id:'cameraTemplate' ,flags:{[apModule]:{templateType:'camera'}},getTokenDocument:async p=>({toObject:()=>({...p,actorId:'cameraTemplate',width:.5,height:.5,texture:{src:'modules/pneuma-scenetools/assets/camera.svg'}})})};game.actors.set(template.id,template);
- const placed=await createHazardAccessPoint(f.scene,f.t());f.t().apId=placed.id;await syncAccessPoint(f.hazard);
+ const placed=await createHazardAccessPoint(f.scene,{...f.t(),bodyId:''});assert.equal(placed.elevation,-5);
+ f.body.elevation=10;f.t().apId=placed.id;await syncAccessPoint(f.hazard);assert.equal(placed.elevation,10);
  const marker=f.scene.tokens.get(f.t().apId);assert.equal(marker.flags[apModule].accessPoint,true);assert.equal(marker.flags[apModule].type,'camera');assert.match(marker.texture.src,/camera.svg$/);assert.equal(marker.hidden,true);
  marker.texture.src='custom-camera.webp';f.body.x=350;await syncAccessPoint(f.hazard);assert.equal(marker.x,375);assert.equal(marker.texture.src,'custom-camera.webp');assert.equal(f.device.flags[M]?.accessPoint,undefined);
  f.scene.tokens.delete(marker.id);await syncAccessPoint(f.hazard);assert.equal(f.t().apId,'');
@@ -414,7 +432,10 @@ function nativeCreation(f){
    const id='created'+(++next),temp=f.makeToken('fixture'+id);f.scene.tokens.delete(temp.id);
    const actor=temp.actor;Object.assign(actor,{id,uuid:'Actor.'+id,name:entry.name,type:entry.type,folder:game.folders.get(entry.folder),flags:entry.flags??{},system:structuredClone(entry.system??{derivedStats:{hp:{value:40,max:40}},stats:{move:{value:6}}}),items:new Collection((entry.items??[]).map((i,n)=>({...i,id:i._id??'weapon'+n})))});
    actor.toObject=()=>structuredClone({...entry,system:actor.system,items:actor.items.contents});
-   actor.getTokenDocument=async position=>({toObject:()=>({...position,actorId:id,name:actor.name,width:position.width??1,height:position.height??1})});
+   actor.getTokenDocument=async position=>{
+     assert.ok(Number.isFinite(position.elevation),'Native TokenDocument requires finite elevation');
+     return {toObject:()=>({...position,actorId:id,name:actor.name,width:position.width??1,height:position.height??1})};
+   };
    actor.delete=async()=>game.actors.delete(id);game.actors.set(id,actor);return actor;
  })};
  const nativeCreate=f.scene.createEmbeddedDocuments;
@@ -431,10 +452,14 @@ test('template-backed hazards create independent actors without requiring a Regi
  const f=setup();nativeCreation(f);sceneStore(f);const template=await hazardTemplate(f),h=sceneHazard(f.scene,'owned');
  await saveTrap(h,{...blankTrap(),name:'Turret',hazardActorTemplateId:template.id,actions:[{...blankAction('attack'),weapon:'Template gun'}]});
  const body=f.scene.tokens.get(h.config.bodyId);assert.ok(body);assert.notEqual(body.actorId,template.id);assert.equal(body.actor.name,'Turret');assert.equal(body.hidden,true);assert.equal(body.actor.items.get('weapon').name,'Template gun');
- body.actor.system.derivedStats.hp.value=3;await saveTrap(h,h.config);assert.equal(h.config.bodyId,body.id);assert.equal(body.actor.system.derivedStats.hp.value,3);assert.equal(template.system.derivedStats.hp.value,12);
+ assert.equal(body.elevation,0);
+ assert.deepEqual(f.scene.regions.get(h.config.triggerRegionId).elevation,{bottom:-Infinity,top:Infinity});
+ body.actor.system.derivedStats.hp.value=3;body.elevation=8;
+ await saveTrap(h,trapData(h));assert.equal(h.config.bodyId,body.id);assert.equal(body.actor.system.derivedStats.hp.value,3);assert.equal(template.system.derivedStats.hp.value,12);
  const [preset]=parsePresets(exportPresets([h.config]));assert.equal(preset.hazardActorTemplateId,template.id);assert.equal(preset.bodyId,'');
  const next=await hazardTemplate(f,'Different template',18,'Other gun');await saveTrap(h,{...h.config,hazardActorTemplateId:next.id,actions:[]});
  assert.notEqual(h.config.bodyId,body.id);assert.equal(f.scene.tokens.has(body.id),false);assert.equal(game.actors.has(template.id),true);assert.equal(game.actors.has(next.id),true);assert.equal(f.scene.tokens.get(h.config.bodyId).actor.system.derivedStats.hp.value,18);
+ assert.equal(f.scene.tokens.get(h.config.bodyId).elevation,8);
 });
 
 test('failed native template placement preserves the template and keeps the hazard draft saved',async()=>{

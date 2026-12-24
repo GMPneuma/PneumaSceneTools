@@ -1,3 +1,4 @@
+import {netCommandOnly} from "../user-update.js";
 import {hazardsAvailable, HAZARD_DEPENDENCY_MESSAGE} from "./dependency.js";
 import {MODULE_ID} from "../settings.js";
 import {authority, triggerRegion, trapData, traps, syncAccessPoint, updateTrap,  cleanupHazardActor} from "./documents.js";
@@ -188,7 +189,17 @@ export function registerRuntime():void {
   Hooks.on("deleteActor",(actor:Actor)=>{hitPoints.delete(actor.uuid);for(const scene of actorScenes(actor))maintain(scene,false,false);});
   Hooks.on("ready",()=>{if(!currentScene(canvas.scene))return;for(const token of canvas.scene.tokens){if(token.actor)hitPoints.set(token.actor.uuid,Number(foundry.utils.getProperty(token.actor,"system.derivedStats.hp.value")));}maintain(canvas.scene,true);});
   Hooks.on("canvasTearDown",()=>{hitPoints.clear();});
-  for(const hook of ["updateUser","userConnected"])Hooks.on(hook,()=>{if(game.user?.isGM)for(const message of game.messages??[]){const a=activation(message);if(a&&!["done","skipped"].includes(a.state))ui.chat?.updateMessage(message);}});
+  const refreshPendingCards = () => {
+    if (!game.user?.isGM) return;
+    for (const message of game.messages ?? []) {
+      const state = activation(message);
+      if (state && !["done", "skipped"].includes(state.state)) ui.chat?.updateMessage(message);
+    }
+  };
+  Hooks.on("userConnected", refreshPendingCards);
+  Hooks.on("updateUser", (_user: User, changes: object) => {
+    if (!netCommandOnly(changes)) refreshPendingCards();
+  });
   Hooks.on("deleteRegion",(region:RegionDocument)=>enqueue(async()=>{
     if(authority() && currentScene(region.parent))await cleanupEffects(region.parent);
 

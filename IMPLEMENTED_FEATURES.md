@@ -2,6 +2,8 @@
 
 ## Foundry v13 scene workflows
 
+NET requests and replies alone do not trigger hazard chat scans, patrol checks, vehicle seat checks or dismissal of a map pin preview. Other user changes and connection events retain their normal handling.
+
 Quick Scene Importer accepts Scene exports through v13. Scene overrides, modular edits and MookMaker verify the requested values even when Foundry modifies the submitted update. Scanner and hazard chat cards bind their controls through the v13 HTML render hook. Managed POIs expose Pan to Note in journal pages and a GM action in the Scenes directory. Mook name tables use result descriptions. Hazard cameras recheck stationary targets when Foundry refreshes scene lighting, respect the global light's darkness threshold, and retain detection history for scenes with more than 100 targets.
 
 ## Currently Playing (v13)
@@ -176,6 +178,7 @@ The Soundboard follows the Playlists sidebar’s folder, playlist, and track ord
 - Hazard skill checks: Counter skill and Skill to avoid share the installed CPR system skill dropdown, with an adjacent DV field. Previously saved custom skills remain selectable.
 
 - Hazard save verification accepts native no-diff updates returning no Document when stored values already match; cancelled writes with missing changes still fail. Regression fixtures model this native return behavior.
+- Hazard Actor and access point placement accepts trigger Regions with no elevation limits. New tokens use elevation 0 unless a Region bound determines the placement. Replacements keep the existing token elevation.
 
 - Hazard saving: Activated and Trigger now appear in the bottom-left controls section; Save Hazard has a separate bottom-right box. Trigger now requests GM confirmation for the saved hazard against selected tokens, requires edits to be saved first, and does not save automatically. Save creates the scene hazard and its default trigger Region, including incomplete drafts; Add Hazard starts a new editor draft. Hazards use scene records independently of Regions; Save automatically creates or reuses a native GM-only trigger Region when no existing trigger is selected. Native Region controls create linked Scene hazard records. The native form hint flex-size override keeps the list visible. Import / Export beneath Add Hazard opens a compact preset-file panel. Hazard body creation verifies persisted HP, and rollback shares Actor cleanup to avoid duplicate deletion.
 

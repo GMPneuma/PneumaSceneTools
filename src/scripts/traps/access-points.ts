@@ -1,7 +1,7 @@
 const MODULE_ID="pneuma-nettools";
 import {scanner} from "./nettools.js";
 import { accessPointTypes, typeImage } from "./nettools.js";
-import { gm, trapData, updateTrap, center, regionPosition, type Hazard } from "./records.js";
+import { gm, trapData, updateTrap, center, regionPosition, hazardPlacementElevation, type Hazard } from "./records.js";
 import type { TrapConfig } from "./model.js";
 import {requireSceneToolsDestination} from "../netspace-scene.js";
 export async function syncAccessPoint(d: Hazard): Promise<void> {
@@ -47,7 +47,7 @@ export async function createHazardAccessPoint(scene: Scene, t: TrapConfig): Prom
   const body = scene.tokens.get(t.bodyId), region = scene.regions.get(t.triggerRegionId);
   const point = body ? center(body) : region ? regionPosition(region) : canvas.scene?.id === scene.id ? canvas.stage?.pivot : { x: 0, y: 0 };
   const size = scene.grid.size * 0.5;
-  const native = await actor.getTokenDocument({ name: t.name, x: (point?.x ?? 0) - size / 2, y: (point?.y ?? 0) - size / 2, elevation: body?.elevation ?? region?.elevation.bottom ?? 0, hidden: true, actorLink: false, appendNumber: false, flags: { [MODULE_ID]: scanner()!.freshAP(t.apType) } });
+  const native = await actor.getTokenDocument({ name: t.name, x: (point?.x ?? 0) - size / 2, y: (point?.y ?? 0) - size / 2, elevation: hazardPlacementElevation(region, body), hidden: true, actorLink: false, appendNumber: false, flags: { [MODULE_ID]: scanner()!.freshAP(t.apType) } });
   requireSceneToolsDestination(scene);
   const [created] = (await scene.createEmbeddedDocuments("Token", [native.toObject()] as TokenDocument.CreateData[])) ?? [];
   if (!created)

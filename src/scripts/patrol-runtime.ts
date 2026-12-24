@@ -1,3 +1,4 @@
+import {netCommandOnly} from "./user-update.js";
 import {MODULE_ID} from "./settings.js";
 import {changesSeatFields} from "./vehicle-seat-changes.js";
 import {isNetspaceScene, requireSceneToolsDestination} from "./netspace-scene.js";
@@ -571,7 +572,8 @@ export function registerPatrolRuntime():void {
     timer=setTimeout(()=>void loop(),25);
   };
   const ready=()=>{initialized=true;rebuildPatrols();start();};
-  Hooks.on("ready",ready);Hooks.on("canvasReady",ready);Hooks.on("updateUser",start);Hooks.on("userConnected",start);
+  Hooks.on("ready",ready);Hooks.on("canvasReady",ready);Hooks.on("userConnected",start);
+  Hooks.on("updateUser",(_user:User,changes:object)=>{if(!netCommandOnly(changes))start();});
   Hooks.on("canvasTearDown",()=>{initialized=false;stop();});
   for(const hook of ["pauseGame","createCombat","updateCombat","deleteCombat"])Hooks.on(hook,start);
   const invalidate=(doc?:{parent?:{id?:string|null}|null})=>{if(!doc||doc.parent?.id===canvas.scene?.id)geometryRevision++;};

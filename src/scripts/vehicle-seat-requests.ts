@@ -1,3 +1,4 @@
+import {netCommandOnly} from "./user-update.js";
 import {MODULE_ID} from "./settings.js";
 import type {SeatLayout} from "./vehicle-seats-model.js";
 
@@ -125,5 +126,6 @@ export function registerSeatRequests(execute:Execute,enqueue:Enqueue):void {
     for(const [id,wait]of pending)if(game.users?.activeGM?.id!==wait.gm)finish(id,"The active GM changed. Check the seat list before retrying.");
     for(const work of running.values())if(game.users?.activeGM?.id!==work.address.gm)work.resolve("The active GM changed. Check the seat list before retrying.");
   };
-  Hooks.on("userConnected",checkGM);Hooks.on("updateUser",checkGM);
+  Hooks.on("userConnected",checkGM);
+  Hooks.on("updateUser",(_user:User,changes:object)=>{if(!netCommandOnly(changes))checkGM();});
 }

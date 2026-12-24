@@ -30,10 +30,21 @@ export async function updateTrap(d: Hazard, changes: Record<string, unknown>): P
   if (!retained) throw Error(result ? "Foundry did not retain the hazard changes. Your draft is still in the editor." : "Hazard save was cancelled before the changes were stored. Your draft is still in the editor.");
 }
 export const authority = () => hazardsAvailable() && !!game.user?.isGM && game.users?.activeGM?.id === game.user.id;
+const finiteElevation = (value: number | null | undefined): value is number => Number.isFinite(value);
+
+/** An unbounded Region can expose infinite bounds, but token placement requires a finite elevation. */
+export function hazardPlacementElevation(region?: RegionDocument, token?: TokenDocument): number {
+  if (finiteElevation(token?.elevation)) return token.elevation;
+  const {bottom, top} = region?.elevation ?? {};
+  if (finiteElevation(bottom)) return bottom;
+  return finiteElevation(top) ? Math.min(0, top) : 0;
+}
+
 export function trapData(d: Hazard): TrapConfig | undefined {
   const t = d instanceof SceneHazard ? d.config : undefined;
   if(!t)return;
-  try{return { ...validateTrap(t), minElevation: d.elevation.bottom ?? -1e7, maxElevation: d.elevation.top ?? 1e7 };}
+  const {bottom, top} = d.elevation;
+  try{return { ...validateTrap(t), minElevation: finiteElevation(bottom) ? bottom : -1e7, maxElevation: finiteElevation(top) ? top : 1e7 };}
   catch(error){throw Error(`Hazard "${t.name||d.id}" on scene "${d.parent.name}": ${error instanceof Error?error.message:String(error)}`);}
 }
 export const traps = (scene: Scene): Hazard[] => Object.keys(sceneHazardData(scene)).map(id => new SceneHazard(scene, id));

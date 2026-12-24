@@ -1,3 +1,4 @@
+import {netCommandOnly} from "./user-update.js";
 import {managedPinPage,pinImagePath} from './map-pins-image.js';
 import {pinInfo,pinningEnabled,pinningChanged} from "./map-pins-data.js";
 import {changesSeatFields} from "./vehicle-seat-changes.js";
@@ -133,6 +134,7 @@ export function registerPinHover():void {
       else {generation++;cancelHide();hideTimer=setTimeout(hidePinHover,180);}
     }
   });
-  for(const hook of ["canvasTearDown","updateJournalEntry","updateJournalEntryPage","deleteJournalEntry","deleteJournalEntryPage","updateNote","deleteNote","updateUser"]) Hooks.on(hook,hidePinHover);
+  for(const hook of ["canvasTearDown","updateJournalEntry","updateJournalEntryPage","deleteJournalEntry","deleteJournalEntryPage","updateNote","deleteNote"]) Hooks.on(hook,hidePinHover);
+  Hooks.on("updateUser",(_user:User,changes:object)=>{if(!netCommandOnly(changes))hidePinHover();});
   Hooks.on('updateScene',(scene:Scene,changes:object)=>{if(scene.id===canvas.scene?.id&&(pinningChanged(changes)||changesSeatFields(changes,['notes','ownership','grid','width','height','padding'])))hidePinHover();});
 }

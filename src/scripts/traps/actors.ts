@@ -1,6 +1,6 @@
 import { MODULE_ID } from "../settings.js";
 import { ensureSceneToolsFolder, findSceneToolsFolder, WORLD_FOLDERS } from "../world-folders.js";
-import { gm, trapData, traps, triggerRegion, regionPosition, type Hazard } from "./records.js";
+import { gm, trapData, traps, triggerRegion, regionPosition, hazardPlacementElevation, type Hazard } from "./records.js";
 import type { TrapConfig } from "./model.js";
 import {defaultHazardActorData} from "./default-actor.js";
 import {isAP} from "./nettools.js";
@@ -76,7 +76,7 @@ export async function createTemplateHazardActor(d: Hazard, t: TrapConfig, previo
     }).syncInstalledItems?.();
     const region = triggerRegion(d, t), p = previous ? { x: previous.x, y: previous.y } : region?.shapes.length ? regionPosition(region) : canvas.stage?.pivot ?? { x: 0, y: 0 };
     const flags: Record<string, unknown> = { hazardBody: d.uuid, hazardActorTemplateId: template?.id ?? "" };
-    const native = await actor.getTokenDocument({ name: t.name || "Untitled hazard", texture: { src: t.tokenIcon }, x: p.x, y: p.y, elevation: previous?.elevation ?? region?.elevation.bottom ?? 0, hidden: previous?.hidden ?? true, actorLink: false, appendNumber: false, flags: { [MODULE_ID]: flags } });
+    const native = await actor.getTokenDocument({ name: t.name || "Untitled hazard", texture: { src: t.tokenIcon }, x: p.x, y: p.y, elevation: hazardPlacementElevation(region, previous), hidden: previous?.hidden ?? true, actorLink: false, appendNumber: false, flags: { [MODULE_ID]: flags } });
     const tokenData = native.toObject();
     if (!previous) {
       tokenData.x = p.x - (tokenData.width ?? 1) * d.parent!.grid.size / 2;

@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.0.6 - 2026-12-24
+
+- Save hazards and place access points in regions without elevation limits. New tokens default to elevation zero when no bound is set. Replacements retain their existing elevation.
+- Skip hazard chat scans, patrol checks, vehicle seat checks and map pin dismissal for NET-only updates.
+
 ## 2.0.5 - 2026-12-19
 
 - Apply the selected vehicle HUD icon color to all vehicle control groups and preserve native button styling when the HUD opens.
