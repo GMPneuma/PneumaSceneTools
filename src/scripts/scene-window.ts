@@ -13,20 +13,37 @@ export class SceneWindow extends HandlebarsApplicationMixin(ApplicationV2) {
   protected bindContent(_html: JQuery): void {}
   protected async saveForm(_event: Event, _data: Record<string, unknown>): Promise<void> {}
   protected closeAfterSave = false;
+  protected settingsForm = false;
+  private saving = false;
   protected override _onRender(context: object, options: object) {
     super._onRender(context, options);
     const part = this.element.querySelector<HTMLElement>('[data-application-part="body"]')!;
     const form = part.matches("form") ? part as HTMLFormElement : part.querySelector<HTMLFormElement>("form:not(#pneuma-scene-folder-picker)");
     this.bindContent($(part));
-    form?.addEventListener("submit", async event => {
-      if (event.target !== form) return;
+    if (!form) return;
+    const save = form.querySelector<HTMLButtonElement>('button[type="submit"]');
+    const submit = async (event: Event) => {
+      if (event.type === "submit" && event.target !== form) return;
       event.preventDefault();
-      const data = new ((foundry.applications as unknown as {ux:{FormDataExtended: typeof FormDataExtended}}).ux.FormDataExtended)(form);
+      if (this.saving) return;
+      if (this.settingsForm && !form.reportValidity()) return;
+      this.saving = true;
+      if (this.settingsForm && save) save.disabled = true;
       try {
-        await this.saveForm(event, data.object as Record<string, unknown>);
+        // The settings editors keep their own drafts or use plain named selects.
+        const data = this.settingsForm ? Object.fromEntries(new FormData(form)) :
+          new ((foundry.applications as unknown as {ux:{FormDataExtended: typeof FormDataExtended}}).ux.FormDataExtended)(form).object;
+        await this.saveForm(event, data as Record<string, unknown>);
         if (this.closeAfterSave) await this.close();
-      } catch (error) { ui.notifications?.error(String(error)); }
-    });
+      } catch (error) {
+        ui.notifications?.error(error instanceof Error ? error.message : String(error));
+      } finally {
+        this.saving = false;
+        if (this.settingsForm && save) save.disabled = false;
+      }
+    };
+    if (this.settingsForm) save?.addEventListener("click", submit);
+    form.addEventListener("submit", submit);
   }
 }
 

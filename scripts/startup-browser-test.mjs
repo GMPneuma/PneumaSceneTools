@@ -86,7 +86,8 @@ try {
   await page.evaluate(()=>Hooks.fire('renderSceneDirectory',{},document.querySelector('#scenes')));
   assert.equal(await page.locator('.pneuma-scene-tools-row').count(),1);
   assert.deepEqual(new Set(state.folders),new Set(['SceneTools','Imported Scenes','MookMaker Templates','MookMaker Promoted Actors','Vehicle Templates','Hazard Actor Templates','Mook Names']));
-  assert.equal(await page.evaluate(()=>game.tables.size),3);
+  assert.deepEqual(await page.evaluate(()=>Array.from(game.tables.values(),table=>table.name).sort()),
+    ['Mook First Names (F)','Mook First Names (M)','Mook Handles','Mook Last Names']);
   assert.equal(state.sceneFolders.length,2);
   assert.equal(state.sceneFolders[1].name,"Imported Scenes");
   assert.equal(state.sceneFolders[1].parent,state.sceneFolders[0].id);

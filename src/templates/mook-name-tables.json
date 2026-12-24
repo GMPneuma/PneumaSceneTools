@@ -1,12 +1,23 @@
 [
   {
-    "key": "first",
-    "name": "Mook First Names",
+    "key": "firstM",
+    "name": "Mook First Names (M)",
     "entries": [
       "Joe",
       "Tim",
-      "Maya",
       "Alex",
+      "Kai",
+      "Luis"
+    ]
+  },
+  {
+    "key": "firstF",
+    "name": "Mook First Names (F)",
+    "entries": [
+      "Maya",
+      "Zoe",
+      "Jade",
+      "Ana",
       "Rosa"
     ]
   },

@@ -32,6 +32,12 @@ test("folder paths normalize and names are unique within each kind", () => {
   assert.throws(() => normalizeCategories([{kind:"mook",name:"NCPD",folder:""}]), /needs/);
   assert.throws(() => normalizeCategories([{kind:"mook",name:"NCPD",folder:"a"},{kind:"mook",name:"ncpd",folder:"b"}]), /Duplicate/);
   assert.equal(normalizeCategories([{kind:"mook",name:"NCPD",folder:"a"},{kind:"vehicle",name:"NCPD",folder:"b"}]).length, 2);
+  assert.deepEqual(normalizeCategories([
+    {kind:"mook",name:"A",folder:"a",category:"  Street "},
+    {kind:"mook",name:"B",folder:"b",category:"street"},
+    {kind:"vehicle",name:"C",folder:"c",category:"STREET"},
+    {kind:"vehicle",name:"D",folder:"d",category:"Uncategorized"},
+  ]).map(row=>row.category),["Street","Street","STREET",undefined]);
 });
 test("native mook creation with categories skips prompts and synchronizes portrait, and linked/remote/already spawned tokens are ignored", async () => {
   const env = setup();const folder = await ensureSceneToolsFolder("Actor",WORLD_FOLDERS.mookTemplates);

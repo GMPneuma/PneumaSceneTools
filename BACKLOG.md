@@ -10,11 +10,12 @@
 
 - Name generator and name-table configuration dialogs use Mook Maker section styling, horizontal table choices, compact Generate controls, and a full-width editable name.
 
-- Name generation uses three horizontal RollTable dropdowns, without prefix/suffix fields. Bundled first-name, last-name, and handle tables each contain five editable entries and are provisioned once under RollTables → SceneTools → Mook Names.
+- Scene Tools creates paired Mook First Names (M) and (F) tables, shared last names and handles under RollTables → SceneTools → Mook Names. Each has five editable entries. Existing worlds with the original mixed first-name list receive matching tables once. Saved table choices stay intact.
 
 - Mook Name RollTables appears in the MookMaker settings section; shared HUD settings use the Scene Tools HUD heading.
 
-- Mook Maker has ordered three-part RollTable names, per-artwork-category overrides, instant rerolls, and a manual dialog with three table choices, Generate, editable name, and Save. The left Mook section uses Name/generation, Role/Level/Promote, and Display Name/Disposition rows. Names remain drafts until Apply.
+- MookMaker and Roll Custom show a blue ♂ and pink ♀ on standard theme buttons. For each of the three default or artwork-set name parts, select either table in an (M)/(F) pair. Each roll matches the requested suffix by name, preferring the same folder. Untagged tables are shared unless a matching variant exists. Missing or ambiguous counterparts leave the name unchanged.
+- Roll Custom offers both buttons, plus Roll Selected to use the three selected tables exactly. Edit or reroll before saving. Names remain drafts until Apply. Rolling a name leaves artwork unchanged.
 
 - Scene Tools HUD icon sizing now samples native icon buttons instead of larger numeric controls such as elevation.
 
@@ -414,7 +415,7 @@
 
 - Compact Mook Maker refinement: category pick-list and specific image selection, tighter fields, utility buttons under preview, original colors restored.
 
-- Implemented: Mook Maker Manual artwork browsing, full-height category list, revised utility-button placement, and removal of Civilian Combat Number and its setting.
+- MookMaker places Promote to Actor and the three name buttons below Name. Promote and Purge follow the window theme with gold and red outlines and glows respectively. Manual sits above the token preview, disables the tree and bypasses artwork-set name overrides. Choose Image opens the full browser in Manual mode. Civilian Combat Number and its setting were removed.
 
 - Hazard deletion: the bottom-right Save box uses compact Save Hazard and Delete Hazard buttons. Delete requires confirmation and removes the saved hazard, linked NetArch AP, trigger Region, hazard token and owned Actor. Actor templates and target-only Regions are preserved. Shared trigger Regions are identified in confirmation. Cancelled native deletions retain a disarmed record for retry. Local automated verification; live Foundry verification pending.
 
@@ -546,7 +547,7 @@ Hazards layout correction (2026-10-13, local/unreleased): Hazard details are on 
 
 - Removed repeated Mook subtitles from the Mook Artwork pick-list.
 
-- MookMaker and Configure Vehicle artwork categories display in alphabetical order (case-insensitive, natural number ordering), after Keep Current and Manual artwork. Both artwork category editors sort the pick-list while retaining the selected category and original category references during edits.
+- MookMaker and Configure Vehicle artwork categories use alphabetical order with natural number sorting. MookMaker keeps current artwork when no set is chosen. Both artwork category editors sort the pick-list while retaining the selected category and original category references during edits.
 
 - Name-generator RollTable dropdowns (default/category recipes and manual generation) list only names beginning with Mook or Names, case-insensitively. Saved recipes are not rewritten.
 

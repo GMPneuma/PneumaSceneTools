@@ -95,11 +95,24 @@
 .pneuma-artwork-manager aside {display:flex;flex-direction:column;min-height:0;border-right:1px solid var(--color-border-light-primary,currentColor);}
 .pneuma-artwork-manager aside>[data-count] {padding:7px 10px;border-top:1px solid var(--color-border-light-primary,currentColor);}
 .pneuma-artwork-manager .artwork-list {flex:1;overflow-y:auto;min-height:0;padding:4px;}
+.pneuma-art-tree [hidden],.pneuma-artwork-manager [data-new-category][hidden] {display:none!important;}
+.pneuma-art-tree button.pneuma-art-branch {
+  display:flex;align-items:center;justify-content:flex-start;gap:6px;width:100%;height:auto;min-height:28px;
+  padding:4px 6px;text-align:left;font-weight:600;line-height:1.25;white-space:normal;overflow-wrap:anywhere;
+  border:0;border-radius:3px;color:inherit;background:#8882;box-shadow:none;
+}
+.pneuma-art-tree .pneuma-art-branch::before {
+  content:"";width:6px;height:6px;flex:none;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(-45deg);
+}
+.pneuma-art-tree .pneuma-art-branch[aria-expanded="true"]::before {transform:rotate(45deg);}
+.pneuma-art-tree button.pneuma-art-branch:hover {background:#8884;}
+.pneuma-artwork-manager .artwork-list .artwork-entry {padding-left:16px;}
+.pneuma-vehicle-config .vehicle-category-list [data-art-set] td:first-child {padding-left:16px;}
 .pneuma-artwork-manager .artwork-entry {height:auto;min-height:52px;display:flex;align-items:center;justify-content:flex-start;gap:8px;text-align:left;width:100%;padding:7px 9px;margin:0 0 3px;line-height:1.4;}
 .pneuma-artwork-manager .artwork-entry-label {display:flex;flex-direction:column;min-width:0;}
 .pneuma-artwork-manager .artwork-entry-thumbnail {width:36px;height:36px;flex:none;object-fit:contain;border:0;}
 .pneuma-artwork-manager .artwork-entry.selected {outline:2px solid currentColor;outline-offset:-2px;font-weight:bold;}
-.pneuma-artwork-manager .artwork-entry strong {flex-shrink:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.pneuma-artwork-manager .artwork-entry strong {flex-shrink:0;white-space:normal;overflow-wrap:anywhere;}
 .pneuma-artwork-manager .artwork-entry small {flex-shrink:0;font-size:11px;opacity:.8;}
 .pneuma-artwork-manager .artwork-detail {overflow-y:auto;padding:12px;min-width:0;}
 .pneuma-artwork-manager .artwork-editor {margin:0;padding:0;border:0;min-width:0;}

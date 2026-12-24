@@ -106,7 +106,7 @@ try {
   document.querySelectorAll('.dialog').forEach(node=>node.remove());
   window.ImageHelper={hasImageExtension:path=>/\.(avif|bmp|gif|jpe?g|png|svg|webp)$/i.test(path)};
   window.VideoHelper={hasVideoExtension:path=>/\.(m4v|mp4|ogv|webm)$/i.test(path)};
-  window.FormApplication=class {};game.settings={get:()=>[{name:'SUV artwork',kind:'vehicle',folder:'cars/suv'},{name:'Mooks',kind:'mook',folder:'mooks'}]};
+  window.FormApplication=class {};game.settings={get:()=>[{name:'SUV artwork',kind:'vehicle',folder:'cars/suv',category:'Road'},{name:'Chopper',kind:'vehicle',folder:'bikes',category:'Bikes'},{name:'Mooks',kind:'mook',folder:'mooks'}]};
   vehicle.actor.system={derivedStats:{hp:{value:40,max:50}},stats:{move:{value:6}}};
   const apply=(obj,changes)=>{for(const [path,value] of Object.entries(changes)){const keys=path.split('.');let target=obj;for(const key of keys.slice(0,-1))target=target[key]??={};target[keys.at(-1)]=value;}};
   vehicle.actor.update=async changes=>{apply(vehicle.actor,changes);return vehicle.actor;};
@@ -128,7 +128,15 @@ try {
  assert.equal(await page.evaluate(()=>vehicle.actor.ownership.default),0);
  await page.locator('[aria-label="Configure"]').click();await page.waitForSelector('.pneuma-vehicle-config');
  assert.deepEqual(await page.locator('.vehicle-category-list th').allTextContents(),['Name','Footprint','Seats']);
- assert.deepEqual(await page.locator('[data-category]').allTextContents(),['Keep current artwork','Manual artwork','SUV artwork']);
+ assert.deepEqual(await page.locator('[data-category]').allTextContents(),['Keep current artwork','Manual artwork','Chopper','SUV artwork']);
+ const visibleSets=()=>page.locator('[data-category-row]:visible button').allTextContents();
+ assert.deepEqual(await visibleSets(),['Chopper']);
+ await page.getByRole('button',{name:'Road',exact:true}).click();
+ assert.deepEqual(await visibleSets(),['SUV artwork']);
+ await page.getByLabel('Filter artwork categories').fill('Bikes');
+ assert.deepEqual(await visibleSets(),['Chopper']);
+ await page.getByLabel('Filter artwork categories').fill('');
+ assert.deepEqual(await visibleSets(),['SUV artwork']);
  await page.waitForSelector('.vehicle-config-preview .vehicle-seat-marker');
  assert.equal(await page.getByLabel('Players Can Drive',{exact:true}).isChecked(),false);
  await page.getByLabel('Players Can Drive',{exact:true}).check();

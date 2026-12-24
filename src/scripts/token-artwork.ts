@@ -3,20 +3,29 @@ import {MODULE_ID} from "./settings.js";
 import {defaultNameRecipe,editNameRecipe,validateNameRecipe,type NameRecipe} from './mookmaker/names.js';
 import {snapSeatPosition, validateSeatLayout, type SeatLayout} from "./vehicle-seats-model.js";
 import {listCategoryArtwork, artworkPreview, isArtworkVideo} from "./artwork-media.js";
+import {artworkTree, categoryName} from "./artwork-tree.js";
+import type {NativeSettingScope} from "./user-scope.js";
 
 export type SpawnKind = "mook" | "vehicle";
-export interface ArtworkCategory {name: string; folder: string; kind: SpawnKind; width?: number; height?: number; scale?: number; seatLayout?: SeatLayout; nameRecipe?:NameRecipe}
+export interface ArtworkCategory {name: string; category?: string; folder: string; kind: SpawnKind; width?: number; height?: number; scale?: number; seatLayout?: SeatLayout; nameRecipe?:NameRecipe}
 
 export function normalizeCategories(rows: ArtworkCategory[]): ArtworkCategory[] {
   const names = new Set<string>();
+  const categories = new Map<string,string>();
   return rows.map(row => {
     const name = row.name.trim();
     const folder = row.folder.trim().replaceAll("\\", "/").replace(/^\/+|\/+$/g, "").replace(/\/\*$/, "");
-    if (!name || !folder || folder.includes("*") || !["mook", "vehicle"].includes(row.kind)) throw new Error("Each category needs a name, kind, and artwork folder (no wildcard needed).");
+    if (!name || !folder || folder.includes("*") || !["mook", "vehicle"].includes(row.kind)) throw new Error("Each artwork set needs a name, kind, and artwork folder (no wildcard needed).");
     const key = `${row.kind}:${name.toLocaleLowerCase()}`;
-    if (names.has(key)) throw new Error(`Duplicate category: ${name}`);
+    if (names.has(key)) throw new Error(`Duplicate artwork set: ${name}`);
     names.add(key);
     const result: ArtworkCategory = {name, folder, kind: row.kind};
+    const category = categoryName(row.category);
+    if (category !== "Uncategorized") {
+      const id = row.kind + ":" + category.toLocaleLowerCase();
+      result.category = categories.get(id) ?? category;
+      categories.set(id, result.category);
+    }
     if(row.kind==='mook'&&row.nameRecipe)result.nameRecipe=validateNameRecipe(row.nameRecipe);
     if (row.kind === "vehicle") {
       for (const key of ["width", "height", "scale"] as const) {
@@ -36,17 +45,27 @@ export function artworkCategories(kind?: SpawnKind): ArtworkCategory[] {
 }
 
 declare global {
-  interface SettingConfig { "pneuma-scenetools.tokenArtworkCategories": ArtworkCategory[] }
+  interface SettingConfig {
+    "pneuma-scenetools.tokenArtworkCategories": ArtworkCategory[];
+    "pneuma-scenetools.mookArtworkExpanded": string;
+  }
 }
 
 class ArtworkCategoriesForm extends SceneWindow {
+  protected override settingsForm = true;
   private rows: ArtworkCategory[];
+  private readonly collapsed: Set<string>;
   private selected = 0;
   private previewObserver?: ResizeObserver;
   private thumbnailObserver?: IntersectionObserver;
   private artworkGeneration = 0;
   override async close(options?: {animate?: boolean}): Promise<this> {this.artworkGeneration++;this.thumbnailObserver?.disconnect();this.previewObserver?.disconnect();return super.close(options);}
-  constructor(private readonly kind: SpawnKind) {super({});this.rows = structuredClone(artworkCategories(kind));}
+  constructor(private readonly kind: SpawnKind) {
+    super({});
+    this.rows = structuredClone(artworkCategories(kind));
+    this.collapsed = new Set(this.rows.map(row => categoryName(row.category).toLocaleLowerCase()));
+    this.collapsed.delete(categoryName(this.rows[this.selected]?.category).toLocaleLowerCase());
+  }
   static override DEFAULT_OPTIONS: typeof foundry.applications.api.ApplicationV2.DEFAULT_OPTIONS = {window: {title: "Token Artwork Categories", resizable: true}, position: {width: 1000, height: 620}};
   static override PARTS = {body: {template: `modules/${MODULE_ID}/templates/token-artwork.hbs`}};
   override getData() {return {};}
@@ -54,6 +73,9 @@ class ArtworkCategoriesForm extends SceneWindow {
     const root = html[0]!, list = root.querySelector<HTMLElement>(".artwork-list")!;
     const editor = root.querySelector<HTMLFieldSetElement>(".artwork-editor")!;
     const search = root.querySelector<HTMLInputElement>('[data-search]')!;
+    const category = root.querySelector<HTMLSelectElement>('[data-category-select]')!;
+    const create = root.querySelector<HTMLElement>('[data-new-category]')!;
+    let expanded = categoryName(this.rows[this.selected]?.category);
     const field = (key: string) => root.querySelector<HTMLInputElement | HTMLSelectElement>(`[data-field="${key}"]`)!;
     const picture = root.querySelector<HTMLElement>(".vehicle-seat-image")!;
     const seatRows = root.querySelector<HTMLElement>(".vehicle-seat-rows")!;
@@ -122,7 +144,7 @@ class ArtworkCategoriesForm extends SceneWindow {
         if (ticket !== request) return;
         if (!texture || !('width' in texture) || texture.width <= 0 || texture.height <= 0) throw new Error('Cannot load the artwork preview.');
         previewRow = row;previewLayout = {image, imageWidth: texture.width, imageHeight: texture.height, seats: structuredClone(row.seatLayout?.seats ?? [])};
-        const media = artworkPreview(image, 'Sample category artwork');
+        const media = artworkPreview(image, 'Sample artwork');
         picture.append(media);picture.hidden = false;controls.hidden = row.kind !== 'vehicle';previewMessage.textContent = 'Sample artwork';drawSeats();resizePreview();
       } catch (error) {if (ticket === request) previewMessage.textContent = String(error);}
     };
@@ -153,11 +175,12 @@ class ArtworkCategoriesForm extends SceneWindow {
       }, {root:list, rootMargin:"80px"});
       list.replaceChildren();let count = 0;
       this.rows.map((row,index)=>({row,index})).sort((a,b)=>a.row.name.localeCompare(b.row.name,undefined,{numeric:true,sensitivity:"base"})).forEach(({row,index}) => {
-        if (![row.name,row.folder].join(" ").toLowerCase().includes(search.value.toLowerCase())) return;
+        if (![categoryName(row.category),row.name,row.folder].join(" ").toLowerCase().includes(search.value.trim().toLowerCase())) return;
         count++;
         const button = document.createElement("button");button.type = "button";button.className = "artwork-entry";button.dataset.index = String(index);
         button.classList.toggle("selected", index === this.selected);button.setAttribute("aria-pressed", String(index === this.selected));
-        const title = document.createElement("strong");title.textContent = row.name || "New category";
+        button.dataset.artSet = categoryName(row.category);
+        const title = document.createElement("strong");title.textContent = row.name || "New set";
         const label = document.createElement("span");
         label.className = "artwork-entry-label";
         label.append(title);
@@ -185,14 +208,24 @@ class ArtworkCategoriesForm extends SceneWindow {
         }
         button.title = row.folder;button.addEventListener("click", () => {this.selected = index;refresh();});list.append(button);
       });
-      root.querySelector('[data-count]')!.textContent = `${count} of ${this.rows.length} categories`;
-      if (!count) {const empty = document.createElement("p");empty.textContent = "No matching categories.";list.append(empty);}
+      // Reveal search matches without losing the editor's manually collapsed categories.
+      const folds = search.value.trim() ? new Set<string>() : this.collapsed;
+      artworkTree(list,expanded,name=>{expanded=name;},folds);
+      root.querySelector('[data-count]')!.textContent = `${count} of ${this.rows.length} artwork sets`;
+      if (!count) {const empty = document.createElement("p");empty.textContent = "No matching artwork sets.";list.append(empty);}
     };
     const refresh = () => {
       const row = this.rows[this.selected];editor.disabled = !row;editor.hidden = !row;
       root.querySelector<HTMLElement>('[data-empty]')!.hidden = !!row;
       root.querySelector<HTMLButtonElement>('[data-action="remove"]')!.disabled = !row;
       if (row) {
+        expanded = categoryName(row.category);
+        const names = [...new Set(this.rows.map(set => categoryName(set.category)))].filter(name => name !== "Uncategorized");
+        names.sort((a,b)=>a.localeCompare(b,undefined,{numeric:true,sensitivity:"base"}));
+        category.replaceChildren(new Option("Uncategorized","Uncategorized"), ...names.map(name=>new Option(name,name)), new Option("+ New category…",""));
+        category.value = expanded;
+        create.hidden = true;
+        field("category").value = "";
         for (const key of ["name", "folder"] as const) field(key).value = row[key];
         for (const key of ["width", "height", "scale"] as const) field(key).value = String(row[key] ?? (key === "width" ? 2 : key === "height" ? 3 : 1));
         root.querySelector<HTMLElement>(".artwork-vehicle")!.hidden = row.kind !== "vehicle";
@@ -203,11 +236,22 @@ class ArtworkCategoriesForm extends SceneWindow {
       }
       drawList();void loadPreview();
     };
+    category.addEventListener("change", () => {
+      create.hidden = !!category.value;
+      field("category").value = category.value;
+      field("category").dispatchEvent(new Event("input"));
+      if (!create.hidden) field("category").focus();
+    });
     root.querySelectorAll<HTMLInputElement | HTMLSelectElement>('[data-field]').forEach(input => input.addEventListener("input", () => {
       const row = this.rows[this.selected];if (!row) return;
       const key = input.dataset.field!;
       if (["width", "height", "scale"].includes(key)) Object.assign(row, {[key]: Number(input.value)});
       else Object.assign(row, {[key]: input.value});
+      if (key === "category") {
+        expanded = categoryName(row.category);
+        this.collapsed.delete(expanded.toLocaleLowerCase());
+        search.value = "";
+      }
       root.querySelector<HTMLElement>(".artwork-vehicle")!.hidden = row.kind !== "vehicle";drawList();
       if (key === "scale") syncSlider();
       if (key === "folder") void loadPreview();
@@ -224,7 +268,8 @@ class ArtworkCategoriesForm extends SceneWindow {
     });
     search.addEventListener("input", drawList);
     root.querySelector('[data-action="add"]')!.addEventListener("click", () => {
-      this.rows.push({kind: this.kind, name: "", folder: ""});this.selected = this.rows.length - 1;search.value = "";refresh();field("name").focus();
+      this.collapsed.delete(expanded.toLocaleLowerCase());
+      this.rows.push({kind: this.kind, name: "", folder: "", category: expanded});this.selected = this.rows.length - 1;search.value = "";refresh();field("name").focus();
     });
     root.querySelector('[data-action="remove"]')!.addEventListener("click", () => {
       this.rows.splice(this.selected, 1);this.selected = Math.max(0, Math.min(this.selected, this.rows.length - 1));refresh();
@@ -238,14 +283,31 @@ class ArtworkCategoriesForm extends SceneWindow {
     refresh();
   }
   protected override async saveForm(): Promise<void> {
+    const message = this.element.querySelector<HTMLElement>('[role="alert"]')!;
+    const workspace = this.element.querySelector<HTMLElement>(".artwork-workspace")!;
+    const remove = this.element.querySelector<HTMLButtonElement>('[data-action="remove"]')!;
+    message.textContent = "";
+    workspace.inert = true;
+    remove.disabled = true;
     try {
-      if (!game.user?.isGM) throw new Error("Only GMs can configure artwork categories.");
+      if (!game.user?.isGM) throw new Error("Only GMs can configure artwork sets.");
       const updated = normalizeCategories(this.rows);
       // Read the other dialog's latest saved rows, not the snapshot from when this dialog opened.
       const other = artworkCategories().filter(row => row.kind !== this.kind);
-      await game.settings!.set(MODULE_ID, "tokenArtworkCategories", [...other, ...updated]);
+      const next = [...other, ...updated];
+      await game.settings!.set(MODULE_ID, "tokenArtworkCategories", next);
+      if (JSON.stringify(artworkCategories()) !== JSON.stringify(next)) {
+        throw new Error("Foundry did not confirm the saved artwork sets. Your edits are still open.");
+      }
+      ui.notifications?.info?.(this.kind === "mook" ? "Mook artwork saved." : "Vehicle artwork saved.");
       await this.close();
-    } catch (error) {this.element.querySelector('[role="alert"]')!.textContent = String(error);}
+    } catch (error) {
+      message.textContent = error instanceof Error ? error.message : String(error);
+      ui.notifications?.error(message.textContent);
+    } finally {
+      workspace.inert = false;
+      remove.disabled = !this.rows.length;
+    }
   }
 }
 
@@ -261,7 +323,8 @@ class VehicleArtworkForm extends ArtworkCategoriesForm {
 
 export function registerArtworkSettings(): void {
   game.settings!.register(MODULE_ID, "tokenArtworkCategories", {scope: "world", config: false, type: Array, default: []});
-  game.settings!.registerMenu(MODULE_ID, "mookArtworkMenu", {name: "Mook Artwork", label: "Configure Mook Artwork", hint: "Manage Mook artwork categories, folders, and previews.", icon: "fas fa-images", type: MookArtworkForm, restricted: true});
+  game.settings!.register(MODULE_ID, "mookArtworkExpanded", {scope: "user" as NativeSettingScope, config: false, type: String, default: ""});
+  game.settings!.registerMenu(MODULE_ID, "mookArtworkMenu", {name: "Mook Artwork", label: "Configure Mook Artwork", hint: "Group artwork sets into categories and configure folders and previews.", icon: "fas fa-images", type: MookArtworkForm, restricted: true});
   game.settings!.registerMenu(MODULE_ID, "vehicleArtworkMenu", {name: "Vehicle Artwork", label: "Configure Vehicle Artwork", hint: "Manage vehicle artwork, footprints, scale, and seat positions.", icon: "fas fa-car", type: VehicleArtworkForm, restricted: true});
 }
 
@@ -269,7 +332,7 @@ export function chooseArtworkCategory(kind: SpawnKind, rows: ArtworkCategory[]):
   const escape = (value: string) => value.replace(/[&<>"']/g, char => ({"&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;"})[char]!);
   return new Promise(resolve => {
     choiceDialog({title: kind === "mook" ? "What kind of Mook is this?" : "What kind of vehicle is this?",
-      content: `<form><div class="form-group"><label>Category</label><select name="category">${rows.map((row, i) => `<option value="${i}">${escape(row.name)}</option>`).join("")}</select></div></form>`,
+      content: `<form><div class="form-group"><label>Artwork set</label><select name="category">${rows.map((row, i) => `<option value="${i}">${escape(row.name)}</option>`).join("")}</select></div></form>`,
       buttons: {spawn: {label: "Spawn", callback: html => resolve(rows[Number((html as JQuery).find('[name="category"]').val())] ?? null)}, cancel: {label: "Cancel", callback: () => resolve(null)}},
       default: "spawn", close: () => resolve(null),
     }).render(true);

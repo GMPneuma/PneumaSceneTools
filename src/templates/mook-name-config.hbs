@@ -1,7 +1,8 @@
 <section class="mook-name-config pneuma-mook-names pneuma-mook-compact">
   <fieldset class="pneuma-mook-maker-section"><legend>Name RollTables</legend>
   <p>Parts are joined from left to right. Leave a table blank to skip that part.</p>
-  <p class="notes">Only RollTables whose names start with Mook or Names are listed. Duplicate a starter table for your own name lists.</p>
+  <p class="notes">Choose either member of a pair. Roll Male and Roll Female match tables ending in (M) and (F) by name. Shared tables work for both.</p>
+  <p class="notes">Duplicate a starter table or use a name beginning with Mook or Names, or ending in (M) or (F).</p>
   <div class="mook-name-parts">{{#each parts}}<label>Part {{number}}<select name="{{index}}.tableId"><option value="">Skip this part</option>{{#if missing}}<option value="{{tableId}}" selected>Unavailable table</option>{{/if}}{{#each tables}}<option value="{{id}}" {{#if selected}}selected{{/if}}>{{name}}</option>{{/each}}</select></label>{{/each}}</div>
   </fieldset>
   <p role="alert"></p><footer class="pneuma-scene-save-footer"><button type="button" data-cancel>Cancel</button><button type="button" data-save>Save</button></footer>

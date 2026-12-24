@@ -1,13 +1,13 @@
 <form class="pneuma-vehicle-config pneuma-mook-maker-form pneuma-mook-compact">
   <div class="vehicle-config-columns">
-    <fieldset class="vehicle-config-left pneuma-mook-maker-section"><legend>Artwork Category</legend>
+    <fieldset class="vehicle-config-left pneuma-mook-maker-section"><legend>Artwork Sets</legend>
       <input type="hidden" name="artwork" value="{{selectedArtwork}}">
-      <input type="search" data-category-filter aria-label="Filter artwork categories" placeholder="Filter categories">
-      <div class="vehicle-category-list"><table><thead><tr><th>Name</th><th>Footprint</th><th>Seats</th></tr></thead><tbody>
+      <input type="search" data-category-filter aria-label="Filter artwork categories" placeholder="Filter sets or categories">
+      <div class="vehicle-category-list pneuma-art-tree"><table><thead><tr><th>Name</th><th>Footprint</th><th>Seats</th></tr></thead><tbody>
       <tr><td colspan="3"><button type="button" data-category="">Keep current artwork</button></td></tr>
       <tr><td colspan="3"><button type="button" data-category="__manual">Manual artwork</button></td></tr>
-      {{#each artwork}}<tr data-category-row><td><button type="button" data-category="{{folder}}">{{name}}</button></td><td>{{width}} × {{height}}</td><td>{{seatCount}}</td></tr>{{/each}}
-      </tbody></table><p data-no-categories hidden>No matching categories.</p></div>
+      {{#each artwork}}<tr data-category-row data-art-set="{{category}}"><td><button type="button" data-category="{{folder}}">{{name}}</button></td><td>{{width}} × {{height}}</td><td>{{seatCount}}</td></tr>{{/each}}
+      </tbody></table><p data-no-categories hidden>No matching artwork sets.</p></div>
       <button type="button" data-action="artwork-file">Choose artwork file</button>
     </fieldset>
     <div class="vehicle-config-middle pneuma-vehicle-seats">

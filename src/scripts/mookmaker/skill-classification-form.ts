@@ -13,6 +13,7 @@ export class SkillClassificationForm extends SceneWindow {
   static override DEFAULT_OPTIONS: typeof foundry.applications.api.ApplicationV2.DEFAULT_OPTIONS = {id: "pneuma-mook-maker-skill-classifications", classes: ["pneuma-mook-maker", "pneuma-mook-maker-skill-config"], window: {title: "PNEUMA_MOOK_MAKER.Settings.SkillClassifications.Title"}, position: {width: 520, height: 680}};
   static override PARTS = {body: {template: `modules/${MODULE_ID}/templates/skill-classifications.hbs`}};
   protected override closeAfterSave = true;
+  protected override settingsForm = true;
 
   override getData(): object {
     return {

@@ -1,8 +1,12 @@
 <section class="pneuma-mook-names pneuma-mook-compact">
   <fieldset class="pneuma-mook-maker-section"><legend>Name RollTables</legend>
-  <p class="notes">Only RollTables whose names start with Mook or Names are listed. Duplicate a starter table for your own name lists.</p>
+  <p class="notes">Male and Female use matching (M) and (F) tables. Roll Selected uses exactly the tables shown.</p>
   <div class="mook-name-parts">{{#each parts}}<label>Part {{number}}<select name="table{{index}}"><option value="">Skip this part</option>{{#each tables}}<option value="{{id}}" {{#if selected}}selected{{/if}}>{{name}}</option>{{/each}}</select></label>{{/each}}</div>
-  <div class="mook-name-generate"><button type="button" data-generate><i class="fas fa-dice"></i> Generate Name</button></div>
+  <div class="mook-name-generate">
+    <button type="button" data-generate data-gender="M"><i class="fas fa-mars" aria-hidden="true"></i> Roll Male</button>
+    <button type="button" data-generate data-gender="F"><i class="fas fa-venus" aria-hidden="true"></i> Roll Female</button>
+    <button type="button" data-generate><i class="fas fa-dice" aria-hidden="true"></i> Roll Selected</button>
+  </div>
   </fieldset>
   <fieldset class="pneuma-mook-maker-section pneuma-mook-maker-section-stats"><legend>Name</legend>
   <input class="mook-generated-name" name="generatedName" aria-label="Name" value="{{current}}">

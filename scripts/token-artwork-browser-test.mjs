@@ -33,8 +33,16 @@ try {
     Handlebars.registerHelper("eq",(a,b)=>a===b);
     const module=await import("/scripts/token-artwork.js");module.registerArtworkSettings();
     window.mookForm=new Menus.mookArtworkMenu();window.form=new Menus.vehicleArtworkMenu();document.body.innerHTML=Handlebars.compile(template)(form.getData());
-    form.element=document.body;form.bindContent([document.querySelector("form")]);
+    window.mountArtwork=app=>{
+      window.formClosed=false;
+      app.element=document.body;
+      document.querySelector("form").dataset.applicationPart="body";
+      app._onRender({},{});
+    };
+    mountArtwork(form);
   },template);
+  const editorOrder=()=>page.locator('.artwork-editor > label:visible').evaluateAll(labels=>labels.map(label=>label.firstChild.textContent.trim()));
+  assert.deepEqual(await editorOrder(),['Category','Set name','Artwork folder']);
 
   assert.equal(await page.locator('.artwork-entry').count(),24);
   await page.waitForSelector('.artwork-entry img.artwork-entry-thumbnail[src="/sample.svg"]');
@@ -71,11 +79,49 @@ try {
   await page.evaluate(()=>pendingBrowse[0]({files:['/sample.svg']}));assert.equal(await page.locator('.vehicle-seat-image').isVisible(),false);
   assert.equal(await page.locator('.artwork-entry.selected .artwork-entry-thumbnail').count(),0);
   await page.evaluate(()=>{FilePicker.browse=async()=>({files:['/sample.svg']});});await page.locator('[data-field="folder"]').fill('tokens/category-0');await page.waitForSelector('.vehicle-seat-marker');
-  await page.evaluate(()=>form.saveForm());assert.equal(await page.evaluate(()=>saved.length),48);assert.equal(await page.evaluate(()=>saved.find(row=>row.name==='Cars').seatLayout.seats[0].name),'Driver');assert.equal(await page.evaluate(()=>saved.find(row=>row.name==='Cars').scale),.75);assert.equal(await page.evaluate(()=>saved.find(row=>row.name==='Cars').width),3);
+  const category=page.locator('[data-category-select]');
+  const create=page.locator('[data-field="category"]');
+  assert.equal(await category.inputValue(),'Uncategorized');
+  await category.selectOption('');
+  await create.fill('Road');
+  const openCategories=()=>page.locator('.pneuma-art-branch[aria-expanded="true"]').allTextContents();
+  assert.deepEqual(await openCategories(),['Road','Uncategorized']);
+  await page.getByRole('button',{name:'Uncategorized',exact:true}).click();
+  assert.equal(await page.locator('.artwork-entry:visible').count(),1);
+  await page.getByRole('button',{name:'Road',exact:true}).click();
+  assert.deepEqual(await openCategories(),[]);
+  await page.getByRole('button',{name:'Uncategorized',exact:true}).click();
+  await page.getByRole('button',{name:'Road',exact:true}).click();
+  assert.deepEqual(await openCategories(),['Road','Uncategorized']);
+  assert.equal(await page.locator('.artwork-entry:visible').count(),24);
+  const save=page.locator('.pneuma-artwork-manager button[type="submit"]');
+  await page.evaluate(()=>{
+    const write=game.settings.set;
+    window.writes=0;
+    game.settings.set=async(...args)=>{
+      writes++;
+      if(writes===1)throw Error('World write failed');
+      if(writes===2)return;
+      return write(...args);
+    };
+    document.querySelector('form').addEventListener('click',e=>e.preventDefault());
+  });
+  await save.click();
+  assert.match(await page.locator('[role=alert]').textContent(),/World write failed/);
+  assert.equal(await page.evaluate(()=>formClosed),false);
+  await save.click();
+  assert.match(await page.locator('[role=alert]').textContent(),/did not confirm/);
+  assert.equal(await page.evaluate(()=>formClosed),false);
+  await page.evaluate(()=>{window.error=undefined;});
+  await save.click();
+  await page.waitForFunction(()=>formClosed);
+  assert.equal(await page.evaluate(()=>writes),3);
+  assert.equal(await page.evaluate(()=>saved.length),48);assert.equal(await page.evaluate(()=>saved.find(row=>row.name==='Cars').seatLayout.seats[0].name),'Driver');assert.equal(await page.evaluate(()=>saved.find(row=>row.name==='Cars').scale),.75);assert.equal(await page.evaluate(()=>saved.find(row=>row.name==='Cars').width),3);
+  assert.equal(await page.evaluate(()=>saved.find(row=>row.name==='Cars').category),'Road');
   assert.equal(await page.evaluate(()=>formClosed),true);assert.equal(await page.evaluate(()=>window.error),undefined);
   await page.evaluate(template=>{
     window.vehicleSaved=JSON.stringify(saved.filter(row=>row.kind==='vehicle'));
-    document.body.innerHTML=Handlebars.compile(template)(mookForm.getData());mookForm.element=document.body;mookForm.bindContent([document.querySelector('form')]);
+    document.body.innerHTML=Handlebars.compile(template)(mookForm.getData());mountArtwork(mookForm);
   },template);
   assert.equal(await page.locator('.artwork-entry').count(),24);
   assert.equal(await page.locator('[data-field="kind"], [data-filter]').count(),0);
@@ -85,13 +131,49 @@ try {
   await page.waitForSelector('.artwork-entry.selected img.artwork-entry-thumbnail[src="/sample.svg"]');
   assert.equal(await page.locator('.artwork-entry.selected img.artwork-entry-thumbnail[src="/sample.svg"]').count(),1);
   await page.locator('[data-field="name"]').fill('Street Mooks');
+  await category.selectOption('');
+  await create.fill('Night City');
+  assert.deepEqual(await editorOrder(),['Category','New category','Set name','Artwork folder']);
   await page.locator('[data-action="add"]').click();await page.locator('[data-field="name"]').fill('Corporate Mooks');await page.locator('[data-action="browse"]').click();await page.waitForFunction(()=>document.querySelector('[data-field="folder"]').value==='tokens/ncpd');
   await page.waitForSelector('.vehicle-seat-image:not([hidden])');await page.screenshot({path:'docs/mook-artwork-manager-preview.png'});
-  await page.evaluate(()=>mookForm.saveForm());
+  assert.equal(await category.inputValue(),'Night City');
+  await category.selectOption('Uncategorized');
+  await category.selectOption('Night City');
+  assert.deepEqual(await openCategories(),['Night City','Uncategorized']);
+  assert.equal(await page.locator('.artwork-entry:visible').count(),25);
+  const other=page.getByRole('button',{name:'Uncategorized',exact:true});
+  await other.click();
+  assert.equal(await page.locator('.artwork-entry:visible').count(),2);
+  await page.locator('.artwork-entry').filter({hasText:'Street Mooks'}).click();
+  assert.deepEqual(await openCategories(),['Night City']);
+  await page.locator('[data-search]').fill('Uncategorized');
+  assert.equal(await page.locator('.artwork-entry:visible').count(),23);
+  await page.locator('[data-search]').fill('');
+  assert.deepEqual(await openCategories(),['Night City']);
+  await other.click();
+  assert.deepEqual(await openCategories(),['Night City','Uncategorized']);
+  await page.locator('.artwork-entry').filter({hasText:'Corporate Mooks'}).click();
+  assert.deepEqual(await openCategories(),['Night City','Uncategorized']);
+  await save.click();
+  await page.waitForFunction(()=>formClosed);
+  assert.equal(await page.evaluate(()=>writes),4);
+  assert.equal(await page.evaluate(()=>saved.filter(row=>row.category==='Night City').length),2);
   assert.equal(await page.evaluate(()=>saved.filter(row=>row.kind==='mook').length),25);
   assert.equal(await page.evaluate(()=>saved.some(row=>row.name==='Corporate Mooks' && row.kind==='mook')),true);
   assert.equal(await page.evaluate(()=>JSON.stringify(saved.filter(row=>row.kind==='vehicle'))===vehicleSaved),true,'Saving previously opened Mook dialog retains new vehicle edits');
   assert.equal(await page.evaluate(()=>saved.some(row=>row.name==='Street Mooks')),true);
+  for (const menu of ['mookArtworkMenu','vehicleArtworkMenu']) {
+    await page.evaluate(({menu,template})=>{
+      const editor=new Menus[menu]();
+      document.body.innerHTML=Handlebars.compile(template)(editor.getData());
+      mountArtwork(editor);
+    },{menu,template});
+    assert.equal((await openCategories()).length,1);
+    await page.locator('.pneuma-art-branch[aria-expanded="false"]').click();
+    assert.equal((await openCategories()).length,2);
+    await page.locator('.artwork-entry').last().click();
+    assert.equal((await openCategories()).length,2);
+  }
   await page.evaluate(async()=>{
     FilePicker.prototype._onRender=function() {};
     FilePicker.prototype.setPosition=function() {};

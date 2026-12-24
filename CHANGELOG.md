@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.0.7 - 2026-12-24
+
+- Organize mook and vehicle artwork sets by category. Editors allow multiple open categories. MookMaker remembers the last category and keeps long lists inside the artwork panel.
+- Use Manual to browse any image and ignore artwork-set name overrides. The MookMaker layout groups name actions beside Promote to actor. Promote and Purge use theme colors with gold and red outlines.
+- Roll male, female or custom names from default or artwork-specific RollTables. Matching (M) and (F) tables work in either direction. Shared name parts stay available.
+- Fix saving artwork sets and skill classifications. Artwork editors keep changes open if the save fails.
+
 ## 2.0.6 - 2026-12-24
 
 - Save hazards and place access points in regions without elevation limits. New tokens default to elevation zero when no bound is set. Replacements retain their existing elevation.

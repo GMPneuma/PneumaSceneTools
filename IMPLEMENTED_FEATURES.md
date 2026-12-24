@@ -2,6 +2,8 @@
 
 ## Foundry v13 scene workflows
 
+Mook artwork, vehicle artwork and skill classifications handle Save clicks directly. Artwork editors verify stored sets before closing and keep edits open if the write fails.
+
 NET requests and replies alone do not trigger hazard chat scans, patrol checks, vehicle seat checks or dismissal of a map pin preview. Other user changes and connection events retain their normal handling.
 
 Quick Scene Importer accepts Scene exports through v13. Scene overrides, modular edits and MookMaker verify the requested values even when Foundry modifies the submitted update. Scanner and hazard chat cards bind their controls through the v13 HTML render hook. Managed POIs expose Pan to Note in journal pages and a GM action in the Scenes directory. Mook name tables use result descriptions. Hazard cameras recheck stationary targets when Foundry refreshes scene lighting, respect the global light's darkness threshold, and retain detection history for scenes with more than 100 targets.
@@ -44,11 +46,12 @@ The Soundboard follows the Playlists sidebar’s folder, playlist, and track ord
 
 - Name generator and name-table configuration dialogs use Mook Maker section styling, horizontal table choices, compact Generate controls, and a full-width editable name.
 
-- Name generation uses three horizontal RollTable dropdowns, without prefix/suffix fields. Bundled first-name, last-name, and handle tables each contain five editable entries and are provisioned once under RollTables → SceneTools → Mook Names.
+- Scene Tools creates paired Mook First Names (M) and (F) tables, shared last names and handles under RollTables → SceneTools → Mook Names. Each has five editable entries. Existing worlds with the original mixed first-name list receive matching tables once. Saved table choices stay intact.
 
 - Mook Name RollTables appears in the MookMaker settings section; shared HUD settings use the Scene Tools HUD heading.
 
-- Mook Maker has ordered three-part RollTable names, per-artwork-category overrides, instant rerolls, and a manual dialog with three table choices, Generate, editable name, and Save. The left Mook section uses Name/generation, Role/Level/Promote, and Display Name/Disposition rows. Names remain drafts until Apply.
+- MookMaker and Roll Custom show a blue ♂ and pink ♀ on standard theme buttons. For each of the three default or artwork-set name parts, select either table in an (M)/(F) pair. Each roll matches the requested suffix by name, preferring the same folder. Untagged tables are shared unless a matching variant exists. Missing or ambiguous counterparts leave the name unchanged.
+- Roll Custom offers both buttons, plus Roll Selected to use the three selected tables exactly. Edit or reroll before saving. Names remain drafts until Apply. Rolling a name leaves artwork unchanged.
 
 - Scene Tools HUD icon sizing now samples native icon buttons instead of larger numeric controls such as elevation.
 - Scene Tools HUD icon color applies to both control groups, including the right-side vehicle Enter/Exit button.
@@ -431,7 +434,7 @@ Follow-up reliability fixes: promoted Actors drop default-template identity; pro
 
 ### Artwork category geometry and CTH placement
 
-- Vehicle artwork categories store folder, unrotated footprint width/height in grid squares, artwork scale and numbered visual seat positions. The seat editor uses a sample from the folder; Save categories persists the draft. Vehicle capacity remains on the car-type template; excess markers are unused and insufficient positions block category application.
+- Vehicle artwork sets store the folder, unrotated footprint, scale and seat positions. **Save artwork sets** persists the draft. The vehicle type determines seat capacity. Extra markers remain unused. Too few positions block application.
 - Selecting a category applies footprint, scale, actual image dimensions and seat layout together; token and synthetic portrait use the chosen image. Existing categories remain readable.
 - Configure is GM-only and Enter/Exit is available to all users in the CombatTools CTH; actual boarding still checks ownership. Removed bottom-token controls and standalone Allow Players; access grants remain inside Configure. Requires the updated CombatTools CTH render integration.
 
@@ -453,11 +456,15 @@ Follow-up reliability fixes: promoted Actors drop default-template identity; pro
 - Enter/Exit appears on a vehicle HUD only with an owned character selected. An unseated character has no vehicle menu on their own HUD; a seated character has Exit vehicle. GM Configure remains available on vehicle HUDs.
 - The extra vehicle menu no longer uses native column classes, preventing integrations targeting `.col.left` from inserting duplicate controls such as D/V.
 
-### Compact artwork categories with inline seats
+### Artwork categories and sets
 
-- Each Mook Artwork and Vehicle Artwork category tile shows a 36 px thumbnail from its configured folder when artwork is available.
-- Search and kind filtering sit above the category list. Category name and kind share a row; vehicle scale has a synchronized slider and numeric input.
-- The right pane previews sample folder artwork for both Mooks and Vehicles. Vehicle seats can be placed, selected and moved, renamed, and removed directly on the preview. Save categories persists the draft; vehicle capacity stays on the vehicle type.
+- In **Mook Artwork** or **Vehicle Artwork**, click **Add Set**, choose an existing **Category** or **+ New category…**, and pick the folder. Both managers show a 36 px thumbnail for each visible set with available artwork.
+- Existing artwork sets appear under **Uncategorized** until assigned. Categories are separate for Mooks and Vehicles. A category disappears when its last set is moved or removed.
+- Mook Artwork and Vehicle Artwork initially expand the selected set's category. Each category opens and closes independently. Clearing a search restores the previous expansions.
+- Both artwork editors show **Category** first, followed by **Set name** and **Artwork folder**. MookMaker and Configure Vehicle open one category at a time. MookMaker remembers each user's last expanded category.
+- In MookMaker, long artwork lists scroll inside the artwork column. Expanding a category leaves Stats and Gear in place.
+- Search the artwork managers by category, set name or folder. Vehicle scale has a synchronized slider and numeric input.
+- The right pane previews sample artwork. Vehicle seats can be placed, selected, moved, renamed and removed directly on the preview. Click **Save artwork sets** to save changes. The vehicle type determines capacity.
 - Local browser checks cover inline editing, Mook previews, retained drafts and scale controls. Live Foundry verification pending.
 
 ### Unselected vehicle HUD seats
@@ -478,23 +485,24 @@ Follow-up reliability fixes: promoted Actors drop default-template identity; pro
 ### Compact Mook Maker trial
 
 - Compact horizontal radio rows for Combat Number, HP, MOVE, armor, skill adjustments and existing bullet-dodging choices. Removed duplicate title banner; moved Purge/Promote to a bottom utility row. Category radios and an exact selected-artwork preview sit beside identity controls.
-- Keep current is the default. Selecting a Mook artwork category prepares one random image; Apply uses that exact image for the token and synthetic Actor portrait. Preview/Cancel do not mutate documents; loading/empty folders prevent Apply, stale preview responses are ignored, and artwork participates in Apply rollback.
+- MookMaker keeps the current artwork by default. Click a set to preview a random image. Click the selected set again to clear the selection and restore the original preview. Apply uses the previewed file for the token and synthetic Actor portrait. Empty folders or pending image loads prevent Apply. Stale responses are ignored and artwork participates in Apply rollback.
 - Build, browser checks and six Mook workflow checks passed; live Foundry verification pending. Trial rollback snapshot: D:\OneDrive\Development\Git\.rollback\scenetools-mook-compact-20261012.
 
 ### Compact Mook Maker layout refinement
 
-- Narrowed identity, display/disposition and weapon fields. Category is a visible pick-list left of the preview; Choose image opens only images from that category. Purge/Promote sit beneath the preview, with original section and utility-button colors restored. Removed the selected-artwork caption; loading/errors remain visible.
+- The artwork tree sits left of the preview. **Choose Image** shows only images from the selected set.
 
 ### Mook Maker manual artwork and control placement
 
 - Removed Civilian Combat Number and its configuration setting; Custom handles other values. No Change is at the far right.
-- Category list fills the Mook section height and begins with Keep Current and Manual. Manual enables unrestricted native image/video folder browsing; category choices retain folder-specific selection. Choose Image is under the preview; Purge/Promote are at the bottom left of the Mook section.
+- MookMaker shows the full-width name above a compact Promote to Actor button, with a gap before the three name buttons. Promote to Actor has a gold outline and glow. Purge Unequipped Gear has a red outline and glow. Both use the window theme’s background and text colors. Role and Level share the next row, followed by Display Name and Token Disposition.
+- **Manual** above the token preview disables the Artwork Sets tree and uses default name tables, even if the token image is in a configured folder. **Choose Image** opens Foundry’s full image and video browser. Turning Manual off restores the previous set, preview and name overrides. Outside Manual, Choose Image lists files from the selected set and stays disabled until a set is ready.
 
 - Mook Maker purge action, confirmation title, and related setting hint now use the label Purge Unequipped Gear; behavior unchanged.
 
 - Combat Number now defaults to No Change every time Mook Maker opens; changing skill targets requires an explicit preset or Custom selection.
 
-- Mook Maker category options, including selected Keep Current, inherit the themed select text color with a neutral selection tint.
+- MookMaker highlights the selected artwork option with a tinted background and an inset border.
 
 - Combat Number uses the Unchanged label. All Unchanged radio choices (combat, bullet dodging, secondary and tertiary skills) align to the right edge of their rows.
 
@@ -703,7 +711,7 @@ On scenes with Scene Tools Map POI enabled, the Notes layer stays visible and in
 - Vehicle configuration reuses Mook Maker's compact form and section styles, label typography, row separators, and action-button layout. Promote uses the same gold button and hover/focus colors as Mook Maker.
 
 - MookMaker places Cancel on the left and Apply on the right. Its dialog fits the form without an unused native footer; vertical scrolling remains available when the window is constrained. Automated browser layout checks only; live Foundry verification pending.
-- Vehicle configuration shows an Artwork Category pick list above compact stats on the left, with a live artwork/seat preview on the right. Category entries include token width, height, and defined seat count. MookMaker uses the same Artwork Category label.
+- Vehicle configuration lists artwork sets with token width, height and seat count next to the preview.
 - The preview includes a footprint grid, manual image/video selection, editable token width/height and artwork scale, and inline seat placement, naming, removal, and alignment snapping. Save applies the previewed image and local seat edits; template-save controls are omitted.
 - Vehicle Templates use the bundled top-down car outline for the Actor portrait and prototype token. On the first active-GM startup after this update, Scene Tools applies the artwork to existing templates in that folder, carries over seat positions, and clears saved status effects from the Bike template. Later customizations persist.
 
@@ -719,13 +727,13 @@ On scenes with Scene Tools Map POI enabled, the Notes layer stays visible and in
 
 - Player boarding requires the character footprint to touch or overlap the vehicle footprint (corners count, with one-pixel rounding tolerance). The authoritative seat request checks proximity; GMs bypass it. Existing riders may switch seats and exit normally.
 
-- Vehicle configuration uses three columns: filterable Artwork Category table (Name, Footprint, Seats), stats and seat controls, and a separate far-right grid preview. Category and seat lists scroll independently when long; the dialog fits its content without an unused native footer.
+- Vehicle configuration shows a filterable artwork tree, stats and seat controls, and a grid preview. Artwork and seat lists scroll independently.
 
 - Vehicle editor category headers inherit native table colors. Snap controls and placement instructions sit below the far-right preview; Place a new seat follows the existing seat rows.
 
 - Vehicle configuration uses a Players Can Drive checkbox reflecting current player permissions. Checking or clearing it immediately enables or disables player control; failed updates restore the displayed permission state.
 
-- Vehicle editor Artwork Category, Stats, Seats, and Preview panels reuse Mook Maker section styling: blue/green/gold tints, compact legends, and accent borders. Players Can Drive sits inside Stats.
+- Vehicle editor Artwork Sets, Stats, Seats and Preview panels use the MookMaker section styles. Players Can Drive sits inside Stats.
 
 - Vehicle configuration supports native window resizing with the bottom-right resize handle.
 
@@ -805,7 +813,7 @@ On scenes with Scene Tools Map POI enabled, the Notes layer stays visible and in
 
 - Mook Artwork category list shows category names without redundant Mook subtitles; vehicle footprint and seat summaries remain.
 
-- MookMaker and Configure Vehicle artwork categories display in alphabetical order (case-insensitive, natural number ordering), after Keep Current and Manual artwork. Both artwork category editors sort the pick-list while retaining the selected category and original category references during edits.
+- Categories and sets sort alphabetically with natural number ordering. The managers retain set references when sorting.
 
 - Name-generator RollTable dropdowns (default/category recipes and manual generation) list only names beginning with Mook or Names, case-insensitively. Saved recipes are not rewritten.
 
