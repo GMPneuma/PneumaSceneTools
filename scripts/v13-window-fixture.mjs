@@ -86,7 +86,7 @@ export function installWindowFixture() {
       return this;
     }
   }
-  class DialogV2 extends EventTarget {
+  class DialogV2 extends ApplicationV2 {
     constructor(options) {
       super();this.options=options;
       const buttons=Object.fromEntries(options.buttons.map(b=>[b.action,{...b,callback:html=>{

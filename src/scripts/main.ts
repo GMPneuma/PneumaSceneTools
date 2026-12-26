@@ -8,6 +8,14 @@ Hooks.once('init', () => {
   registerSoundboard();
 });
 import {registerFeature} from "./lifecycle.js";
+import {registerTokenCreator} from './token-creator.js';
+import {showDynamic} from './token-dynamic.js';
+import {migrateTokenCreator} from './token-migration.js';
+registerFeature({
+  name:'Token Creator',
+  register() { registerTokenCreator(); return {tokenArt:{showDynamic}}; },
+  ready:migrateTokenCreator,
+});
 import {registerPatrolRuntime} from "./patrol-runtime.js";
 import {openPatrols, registerPatrolUI} from "./patrol-ui.js";
 registerFeature({name:"Patrol",register(){registerPatrolRuntime();registerPatrolUI();return {openPatrols};},async ready(){}});

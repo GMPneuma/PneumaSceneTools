@@ -1,6 +1,7 @@
 type PickerOptions = Partial<FilePicker.Options> & {id?: string; window?: {frame: boolean; positioned: boolean}; form?: {handler: (event: SubmitEvent) => void}};
 declare class Picker extends foundry.applications.api.ApplicationV2 {
   constructor(options?: PickerOptions);
+  static upload: typeof FilePicker.upload;
   static browse: typeof FilePicker.browse;
   activeSource: FilePicker.SourceType;
   sources: FilePicker["sources"];

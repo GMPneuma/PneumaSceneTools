@@ -1,4 +1,5 @@
 import {execFileSync} from "node:child_process";
+execFileSync(process.execPath,["scripts/token-creator.test.mjs"],{stdio:"inherit"});
 execFileSync(process.execPath,["scripts/soundboard.test.mjs"],{stdio:"inherit"});
 execFileSync(process.execPath,["scripts/scene-preview.test.mjs"],{stdio:"inherit"});
 execFileSync(process.execPath,["scripts/patrol-browser-test.mjs"],{stdio:"inherit"});

@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.1.0 - 2026-12-26
+
+- Add GM-only Token Creator to actor portraits and Token Properties. Create dynamic artwork or save WebP tokens beside actor artwork or in a configured folder.
+- Customize framing, rings, tint, backgrounds and personal presets. Manage custom frames and export browser downloads.
+- Assign artwork separately to scene tokens and prototypes. See current and mixed usage at a glance. Save updates existing dynamic assignments without replacing files.
+- Show dynamic artwork on the canvas and combat tracker, and on compatible chat portraits. Visual Tools is optional.
+
 ## 2.0.7 - 2026-12-24
 
 - Organize mook and vehicle artwork sets by category. Editors allow multiple open categories. MookMaker remembers the last category and keeps long lists inside the artwork panel.

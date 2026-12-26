@@ -6,6 +6,7 @@ import {execFileSync} from "node:child_process";
 import { check, root } from "./check.mjs";
 
 await check(resolve(root, "dist"));
+execFileSync(process.execPath, ["scripts/token-migration.test.mjs"], {cwd: root, stdio: "inherit"});
 execFileSync(process.execPath, ["--test", "tests/map-pin-transfer.test.mjs"], {cwd: root, stdio: "inherit"});
 execFileSync(process.execPath, ["--test", "tests/map-pin-journal.test.mjs"], {cwd: root, stdio: "inherit"});
 execFileSync(process.execPath, ["--test", "tests/vehicle-promotion.test.mjs"], {cwd: root, stdio: "inherit"});

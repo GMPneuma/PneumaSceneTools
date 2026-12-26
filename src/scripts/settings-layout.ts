@@ -5,6 +5,7 @@ const FEATURES = [
   {title:"Soundboard", keys:["soundboardEnabled"]},
   {title:"Scene Previews", keys:["scenePreviewsEnabled"]},
   {title:"Map POI", keys:["mapPinDefaultsMenu"]},
+  {title:'Token Creator',keys:['tokenCreatorEnabled','tokenFrameManager','tokenCreatorSettings']},
   {title:"Artwork", keys:["mookArtworkMenu","vehicleArtworkMenu"]},
   {title:"Scene Tools HUD", keys:["vehicleHudColorMode","vehicleHudColor"]},
   {title:"MookMaker", keys:["mookNameSettings","skillClassificationsMenu","confirmPurgeGear","retainWeaponAmmunition"]},
@@ -14,7 +15,7 @@ export function groupFeatureSettings(html:JQuery|HTMLElement):void {
   const root=html instanceof HTMLElement?html:html[0];
   if(!root||root.querySelector(".pneuma-feature-settings"))return;
   const groups=FEATURES.map(feature=>({title:feature.title,rows:feature.keys.map(key=>
-    (()=>{const control=root.querySelector(`[name="${MODULE_ID}.${key}"], [data-key="${MODULE_ID}.${key}"]`);
+    (()=>{const control=root.querySelector(`[name="${MODULE_ID}.${key}"], [data-key="${MODULE_ID}.${key}"], [data-submenu="${MODULE_ID}.${key}"]`);
       return control?.closest<HTMLElement>(".pneuma-ap-reveal-settings")??control?.closest<HTMLElement>(".form-group");})()
   ).filter((row):row is HTMLElement=>Boolean(row))})).filter(group=>group.rows.length);
   const rows=new Set(groups.flatMap(group=>group.rows));
@@ -33,7 +34,7 @@ export function groupFeatureSettings(html:JQuery|HTMLElement):void {
 
 export function registerSettingsLayout():void {
   Hooks.once("setup", () => {
-    for (const key of ["soundboardEnabled", "scenePreviewsEnabled"] as const) {
+    for (const key of ["soundboardEnabled", "scenePreviewsEnabled", "tokenCreatorEnabled"] as const) {
       const setting = game.settings!.settings.get(`${MODULE_ID}.${key}`);
       if (setting) setting.config = !!game.user?.isGM;
     }

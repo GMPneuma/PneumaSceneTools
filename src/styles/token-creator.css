@@ -1,0 +1,201 @@
+.pvt-creator-dialog .pvt-creator {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(255px, 1fr);
+  gap: 18px;
+  align-items: start;
+}
+.pvt-creator canvas {
+  width: min(100%, 28vh, 300px);
+  margin-inline: auto;
+  display: block;
+  cursor: grab;
+  touch-action: none;
+  border-radius: 5px;
+  background: repeating-conic-gradient(#303238 0 25%, #24262b 0 50%) 0 / 24px 24px;
+}
+.pvt-creator canvas + .hint {text-align: center}
+.pvt-creator canvas:active {cursor: grabbing}
+.pvt-creator-fields {display: grid; gap: 7px; min-width: 0}
+.pvt-creator-fields fieldset {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  padding: 4px 9px 8px;
+  margin: 0;
+}
+.pvt-creator-fields legend {font-weight: 600; padding-inline: 5px}
+.pvt-creator-fields label, .pvt-creator-tools {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  min-height: 28px;
+}
+.pvt-creator-fields :is(select, input[type=range]) {width: 55%; flex: none}
+.pvt-creator-fields .pvt-token-color {display: flex; align-items: center; gap: 6px}
+.pvt-token-color label {flex: 1}
+.pvt-creator-fields .pvt-token-color input[type=color] {width: 38px; flex: none}
+.pvt-creator-fields .pvt-token-color input[type=text] {
+  flex: 0 0 9ch;
+  width: 9ch;
+  min-width: 0;
+  padding-inline: 4px;
+  font: 14px monospace;
+}
+.pvt-token-color input:invalid {outline: 1px solid var(--color-level-error, #e24935)}
+.pvt-creator-fields [hidden] {display: none}
+.pvt-creator-tools button {width: auto; flex: none}
+.pvt-creator-dialog .dialog-buttons {justify-content: end}
+.pvt-creator-dialog .dialog-buttons button {flex: none; width: auto}
+.pvt-creator-dialog .dialog-buttons {flex-wrap: wrap}
+.pvt-portrait-anchor {position: relative}
+.application button.pvt-create-token, .window-app button.pvt-create-token, button.pvt-create-token {
+  position: absolute;
+  right: 4px;
+  bottom: 4px;
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border-radius: 4px;
+  background: #10151de6;
+  border: 1px solid #ffffff88;
+  color: white;
+  font-size: 15px;
+  line-height: 1;
+}
+button.pvt-create-token i {margin: 0; pointer-events: none}
+button.pvt-create-token:is(:hover,:focus-visible) {border-color: white; box-shadow: 0 0 4px black}
+.pvt-art-locked {opacity: .48; filter: grayscale(1); pointer-events: none}
+.form-group.pvt-token-art .form-fields > input[type=checkbox] {margin-inline-end:auto; text-shadow:none}
+.form-group.pvt-token-art .form-fields {flex-wrap:wrap; gap:6px}
+.form-group.pvt-token-art .form-fields > * {flex: none}
+.form-group.pvt-token-art img {width:40px; height:40px; object-fit:contain; border:0}
+.form-group.pvt-token-art button {width:auto; padding-inline:8px}
+.pvt-frame-manager .pvt-frame-list {
+  overflow-y: auto;
+  max-height: min(52vh, 440px);
+}
+.pvt-frame-manager .pvt-frame-row {
+  display: grid;
+  grid-template-columns: 68px minmax(0, 1fr) 34px 34px;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 8px;
+}
+.pvt-frame-row > div {display: grid; gap: 4px}
+.pvt-frame-row img {
+  width: 68px;
+  height: 68px;
+  object-fit: contain;
+  background: repeating-conic-gradient(#303238 0 25%, #24262b 0 50%) 0 / 16px 16px;
+}
+.pvt-frame-manager .pvt-frame-row button {width: 34px; padding: 0}
+.pvt-frame-manager [data-add] {width: auto}
+
+.pst-creator-settings .pvt-token-folder {flex: none; width: 32px}
+.pst-creator-settings [name=tokenCreatorFolder] {flex: 1; min-width: 0}
+.pst-creator-settings .hint {margin: 0 0 6px}
+.pst-creator-settings + .dialog-buttons {justify-content: flex-end}
+.pst-creator-settings + .dialog-buttons button {flex: none; width: auto}
+/* Preserve the native fields for form submission and account for Simplified Token Properties. */
+.pst-hide-token-rings :is(fieldset, details, .form-group):has([name^="ring."]):not(:has([name]:not([name^="ring."]))) {
+  display: none !important;
+}
+
+.pst-art-presets {display:grid; gap:5px; min-width:0}
+.pst-art-presets label, .pst-art-presets > div {
+  display:grid;
+  align-items:center;
+  gap:6px;
+  grid-template-columns:auto minmax(0,1fr);
+}
+.pst-art-presets label {font-weight:600}
+.pst-art-presets > div {grid-template-columns:minmax(0,1fr) auto auto}
+.pvt-creator-fields .pst-art-presets :is(select,input) {width:100%; min-width:0}
+.pst-art-presets button {display:grid; place-items:center; width:30px; height:30px; min-width:0; padding:0}
+.pst-art-presets button i {margin:0; pointer-events:none}
+.pvt-creator-tools [hidden] {display:none}
+.pvt-creator-fields [data-strength] {font-variant-numeric:tabular-nums}
+
+.pvt-creator-tools {flex-wrap:wrap}
+.pst-export-actions {display:flex; gap:4px; margin-inline-start:auto}
+.pvt-creator-tools .pst-export-actions button {width:30px; min-width:0; padding:0}
+.pst-export-actions button i {margin:0; pointer-events:none}
+
+.pvt-creator-dialog .dialog-buttons:empty {display:none}
+.pst-update-options {
+  display:grid;
+  grid-template-columns:minmax(0,1fr) auto;
+  align-items:center;
+  gap:5px;
+  margin-top:10px;
+  min-width:0;
+}
+.pst-update-options [data-method] {font-weight:600; padding-block:5px}
+.pst-update-options [data-method] small {display:block; font-weight:400}
+.pst-update-options [data-method]:not(:first-child) {border-top:1px solid #8886; margin-top:3px}
+.pst-update-actions {display:flex; justify-self:end; align-items:center; gap:9px; padding-right:5px}
+.pst-update-options .pst-update-actions button {position:relative; overflow:visible}
+.pst-update-actions .pst-usage {
+  position:absolute;
+  bottom:-4px;
+  right:-5px;
+  display:grid;
+  place-items:center;
+  width:15px;
+  height:15px;
+  border-radius:50%;
+  background:#147444;
+  color:white;
+  box-shadow:0 0 0 1px #101419;
+  font-size:10px;
+  pointer-events:none;
+}
+.pst-update-actions [data-usage=mixed] .pst-usage {background:#ffbb42; color:#211700}
+.pst-update-options .pst-update-actions button {
+  display:grid;
+  place-items:center;
+  width:28px;
+  height:28px;
+  padding:0;
+  font-size:14px;
+}
+.pst-update-actions button i {margin:0; pointer-events:none}
+.pst-update-actions button:disabled {opacity:.4; filter:grayscale(1); cursor:not-allowed}
+.pst-update-options button {
+  flex:none;
+  width:auto;
+  min-width:0;
+  height:auto;
+  min-height:24px;
+  white-space:normal;
+  line-height:1.2;
+  padding:4px 6px;
+  font-size:12px;
+}
+.pst-update-options [data-file-preview] {
+  grid-column:1/-1;
+  display:grid;
+  grid-template-columns:72px minmax(0,1fr);
+  align-items:center;
+  gap:9px;
+  margin:0 0 4px 0;
+}
+.pst-update-options [data-file-preview] small {display:block; overflow-wrap:anywhere; margin-bottom:4px}
+.pst-file-thumbnail {
+  display:grid;
+  place-items:center;
+  height:72px;
+  border:1px solid var(--color-border-light-2,#888);
+  border-radius:4px;
+  text-align:center;
+  font-size:12px;
+  overflow:hidden;
+}
+.pst-file-thumbnail img {width:100%; height:100%; max-height:70px; object-fit:contain; border:none}
