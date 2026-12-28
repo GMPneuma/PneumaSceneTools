@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.1.1 - 2026-12-27
+
+- Reconcile seated riders and orphaned vehicle assignments at startup and when the active GM changes.
+- Reduce patrol polling work by checking the cached enabled state before reading routes.
+
 ## 2.1.0 - 2026-12-26
 
 - Add GM-only Token Creator to actor portraits and Token Properties. Create dynamic artwork or save WebP tokens beside actor artwork or in a configured folder.

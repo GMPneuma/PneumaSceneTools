@@ -87,6 +87,7 @@ export function patrolConfig(token:TokenDocument):PatrolConfig {return readConfi
 export function hasPatrol(token:TokenDocument):boolean {
   return foundry.utils.getProperty(token,`flags.${MODULE_ID}.patrol`)!=null;
 }
+export function patrolEnabled(token:TokenDocument):boolean {return runtimeConfig(token).config.enabled;}
 export function patrolAvailable(token:TokenDocument):boolean {
   return hasPatrol(token) && foundry.utils.getProperty(token,`flags.${MODULE_ID}.patrol.available`)!==false;
 }

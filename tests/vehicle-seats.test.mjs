@@ -312,3 +312,15 @@ test('vehicle animation reuses passenger membership and exits invalidate it',asy
  for(let i=0;i<100;i++)object._applyRenderFlags({refreshPosition:true});assert.equal(scans,first);assert.ok(placements>=101);
  await exitSeat(rider);const before=placements;object._applyRenderFlags({refreshPosition:true});assert.equal(placements,before);assert.ok(scans>first);
 });
+
+test("GM handoff reconciles missed movement and restores orphaned riders",async()=>{
+ const {scene,vehicle,rider,second,gm}=setup();
+ await board(rider);await board(second,"rear");
+ game.scenes=[scene];game.users.activeGM=undefined;registerVehicleSeats();
+ vehicle.x=300;await Hooks.call("ready");
+ game.users.activeGM=gm;await Hooks.call("userConnected",gm,true);
+ await queueSeatWork(async()=>{});assert.equal(second.x,390);
+ game.users.activeGM=undefined;await Hooks.call("userConnected",gm,false);
+ scene.tokens.delete(vehicle.id);game.users.activeGM=gm;await Hooks.call("userConnected",gm,true);
+ await queueSeatWork(async()=>{});assert.equal(assignment(rider),undefined);assert.equal(assignment(second),undefined);
+});

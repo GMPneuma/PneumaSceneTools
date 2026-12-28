@@ -2,7 +2,7 @@ import {viewPreference} from "./view-preference.js";
 import {ScenePanel} from "./scene-window.js";
 import {MODULE_ID} from "./settings.js";
 import {warnIfNetspace} from "./netspace-scene.js";
-import {patrolAvailable,patrolConfig,patrolStatus,savePatrol,scenePatrolStopped,setScenePatrolStopped} from "./patrol-runtime.js";
+import {patrolAvailable,patrolEnabled,patrolConfig,patrolStatus,savePatrol,scenePatrolStopped,setScenePatrolStopped} from "./patrol-runtime.js";
 
 function patrolIcon(status:string):string {
   if(status==="Stopped")return "fa-stop";
@@ -98,7 +98,7 @@ export function openPatrolController(edit:(token?:TokenDocument)=>Promise<void>)
     if(!root||busy)return;
     if(!game.user?.isGM||canvas.scene?.id!==scene.id){void dialog.close();return;}
     const tokens=scene.tokens.contents.filter(patrolAvailable);
-    const stopped=scenePatrolStopped(scene),next=JSON.stringify([stopped,tokens.map(t=>[t.id,t.name,t.texture?.src,t.actor?.img,patrolConfig(t).enabled,patrolStatus(t)])]);
+    const stopped=scenePatrolStopped(scene),next=JSON.stringify([stopped,tokens.map(t=>[t.id,t.name,t.texture?.src,t.actor?.img,patrolEnabled(t),patrolStatus(t)])]);
     if(next===signature)return;signature=next;
     const toggle=root.querySelector<HTMLButtonElement>('[data-scene-toggle]')!;
     const icon=document.createElement('i');icon.className=stopped?'fas fa-play':'fas fa-pause';icon.setAttribute('aria-hidden','true');toggle.replaceChildren(icon,' Scene');
@@ -116,7 +116,7 @@ export function openPatrolController(edit:(token?:TokenDocument)=>Promise<void>)
     for(const token of tokens){
       let row=rows.get(token);
       if(!row){row=createRow(token);rows.set(token,row);list.append(row);}
-      const enabled=patrolConfig(token).enabled,status=patrolStatus(token),name=token.name??"Token";
+      const enabled=patrolEnabled(token),status=patrolStatus(token),name=token.name??"Token";
       const toggle=row.querySelector<HTMLButtonElement>('[data-action="toggle"]')!;
       toggle.querySelector("i")!.className="fas "+patrolIcon(status);
       toggle.setAttribute("aria-label",`${enabled?'Stop':'Start'} ${name}. ${status}`);

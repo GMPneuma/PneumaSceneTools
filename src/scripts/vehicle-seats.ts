@@ -145,15 +145,20 @@ export async function exitSeat(rider: TokenDocument, deletedVehicle?: TokenDocum
   if (assignment(rider)) throw new Error("Exiting was cancelled.");
 }
 
-export async function syncVehicleSeats(vehicle: TokenDocument): Promise<void> {
+export async function syncVehicleSeats(vehicle: TokenDocument, group?:TokenDocument[]): Promise<void> {
+  if(!authority())return;
+  const occupied=new Set<string>();
   const layout = seatLayout(vehicle);
   const failures: string[] = [];
-  const passengers = riders(vehicle).sort((a, b) => a.id!.localeCompare(b.id!));
+  const passengers = (group??riders(vehicle)).sort((a, b) => a.id!.localeCompare(b.id!));
   for (const rider of passengers) {
     if (!authority()) continue;
     try {
-      const state = assignment(rider)!, seat = layout?.seats.find(value => value.id === state.seatId);
-      const duplicate = passengers.find(other => assignment(other)?.seatId === state.seatId)?.id !== rider.id;
+      const state=assignment(rider);
+      if(!state || state.vehicleId!==vehicle.id)continue;
+      const seat=layout?.seats.find(value=>value.id===state.seatId);
+      const duplicate=occupied.has(state.seatId);
+      occupied.add(state.seatId);
       if (duplicate || !layout || !seat || vehicle.parent?.tokens.get(vehicle.id!) !== vehicle) {await exitSeat(rider, vehicle); continue;}
       const changes = seatedUpdate(vehicle, rider, layout, seat, state);
       const changed = Object.entries(changes).some(([key, value]) => {
@@ -195,7 +200,49 @@ function refreshSeatedArt(token: Token, flags?: Record<string, unknown>): void {
   }
 }
 
+// Changes made while no GM was online do not produce another update on login.
+async function reconcileSeats(){
+  for(const scene of game.scenes??[]){
+    if(!authority())return;
+    const groups=new Map<string,TokenDocument[]>();
+    for(const token of scene.tokens){
+      const state=assignment(token);
+      if(!state)continue;
+      const group=groups.get(state.vehicleId)??[];
+      group.push(token);
+      groups.set(state.vehicleId,group);
+    }
+    for(const [id,group] of groups){
+      const vehicle=scene.tokens.get(id);
+      if(vehicle)await syncVehicleSeats(vehicle,group).catch(reportSeatError);
+      else for(const rider of group){
+        if(!authority())return;
+        if(assignment(rider)?.vehicleId===id && !scene.tokens.get(id))await exitSeat(rider).catch(reportSeatError);
+      }
+    }
+  }
+}
+const reportSeatError=(error:unknown)=>ui.notifications?.error(String(error));
+const scheduled=new Set<TokenDocument>();
+function scheduleSeats(vehicle:TokenDocument){
+  if(!authority() || scheduled.has(vehicle))return;
+  scheduled.add(vehicle);
+  void queueSeatWork(()=>{
+    scheduled.delete(vehicle);
+    return syncVehicleSeats(vehicle);
+  }).catch(reportSeatError);
+}
+
 export function registerVehicleSeats(): void {
+  let wasAuthority=false;
+  const checkAuthority=()=>{
+    const active=authority();
+    if(active&&!wasAuthority)void queueSeatWork(reconcileSeats).catch(reportSeatError);
+    wasAuthority=active;
+  };
+  Hooks.on("ready",checkAuthority);
+  Hooks.on("userConnected",checkAuthority);
+  Hooks.on("updateUser",checkAuthority);
   registerSeatHud();
   const invalidate=()=>{seatedActors=undefined;};
   for(const hook of ['createToken','deleteToken','canvasReady','canvasTearDown'])Hooks.on(hook,invalidate);
@@ -220,17 +267,17 @@ export function registerVehicleSeats(): void {
   });
   Hooks.on("updateToken", (token: TokenDocument, changes: object, _options: object) => {
     if (isVehicleToken(token) && changesSeatFields(changes, VEHICLE_SEAT_FIELDS)) {
-      void queueSeatWork(() => syncVehicleSeats(token)).catch(error => ui.notifications?.error(String(error)));
+      scheduleSeats(token);
     } else if (changesSeatFields(changes, PASSENGER_SEAT_FIELDS)) {
       const vehicle = token.parent?.tokens.get(assignment(token)?.vehicleId ?? "");
       // Assignment changes still resolve concurrent boarding; internal placement never requeues itself.
       const assignmentChanged = changesSeatFields(changes, ["flags.pneuma-scenetools.vehicleSeat"]);
-      if (vehicle && (assignmentChanged || !(_options as {vehicleSeats?: boolean}).vehicleSeats)) void queueSeatWork(() => syncVehicleSeats(vehicle)).catch(error => ui.notifications?.error(String(error)));
+      if (vehicle && (assignmentChanged || !(_options as {vehicleSeats?: boolean}).vehicleSeats)) scheduleSeats(vehicle);
     }
 
   });
   Hooks.on("deleteToken", (token: TokenDocument) => {
-    if (isVehicleToken(token)) void queueSeatWork(() => syncVehicleSeats(token)).catch(error => ui.notifications?.error(String(error)));
+    if (isVehicleToken(token)) scheduleSeats(token);
   });
 
 }
