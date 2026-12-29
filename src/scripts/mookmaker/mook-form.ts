@@ -1,5 +1,5 @@
 import {renderSceneTemplate} from "../scene-templates.js";
-import {NativeFilePicker} from "../file-picker.js";
+import {filePicker, forgePath} from "../file-picker.js";
 import {ScenePanel} from "../scene-window.js";
 import type {ArtworkCategory} from "../token-artwork.js";
 import {artworkTree, categoryName} from "../artwork-tree.js";
@@ -60,7 +60,7 @@ export async function showMookMakerMenu(token: Token): Promise<void> {
         if (manual.checked) return defaultNameRecipe();
         const current = token.document.texture.src ?? '';
         const set = artworkChoice.value !== '' ? categories[Number(artworkChoice.value)]
-          : [...categories].sort((a,b)=>b.folder.length-a.folder.length).find(row=>current.startsWith(`${row.folder}/`));
+          : [...categories].sort((a,b)=>b.folder.length-a.folder.length).find(row=>forgePath(current).startsWith(`${forgePath(row.folder)}/`));
         return set?.nameRecipe ?? defaultNameRecipe();
       };
       let naming=false;
@@ -127,7 +127,7 @@ export async function showMookMakerMenu(token: Token): Promise<void> {
         if (artworkChoice.value === '') {showArtwork(token.document.texture.src ?? undefined);status.textContent = '';return;}
         const category = categories[Number(artworkChoice.value)];if (!category) return;
         preview.replaceChildren();status.textContent = 'Loading artwork…';
-        void listCategoryArtwork(category.folder).then(files => {
+        void listCategoryArtwork(category).then(files => {
           if (request !== previewRequest) return;
           images = files;
           if (!images.length) throw new Error('No artwork in this set.');
@@ -137,7 +137,7 @@ export async function showMookMakerMenu(token: Token): Promise<void> {
       choose.addEventListener('click', () => {
         const request = previewRequest;
         if (manual.checked) {
-          new NativeFilePicker({type: 'imagevideo', current: manualImage ?? token.document.texture.src ?? '', displayMode: 'thumbs', callback: path => {
+          new (filePicker())({type: 'imagevideo', current: manualImage ?? token.document.texture.src ?? '', displayMode: 'thumbs', callback: path => {
             if (request !== previewRequest) return;
             manualImage = path;showArtwork(path);status.textContent = '';
           }}).render(true);

@@ -357,6 +357,19 @@ try {
     await writeToken(document.querySelector('canvas'),'https://remote/Face.png','',async path=>{window.fallbackPath=path;});
   });
   await page.waitForFunction(()=>window.fallbackPath);
+  assert.deepEqual(await page.evaluate(async()=>{
+    const {writeToken,selectedTokenFolder}=await import('/token-files.js');
+    const calls=[];
+    const base=foundry.applications.apps.FilePicker;
+    base.implementation=class {
+      static async browse(source,path){calls.push([source,path]);return {files:[]};}
+      static async upload(source,path,file){calls.push([source,path,file.name]);return {path:'https://cdn.test/me/Tokens/'+file.name};}
+    };
+    try {
+      await writeToken(document.querySelector('canvas'),'Face.png',selectedTokenFolder('forgevtt','Tokens'),async path=>calls.push(path));
+      return calls;
+    } finally {delete base.implementation;}
+  }),[['forgevtt','Tokens'],['forgevtt','Tokens','Face-STToken.webp'],'https://cdn.test/me/Tokens/Face-STToken.webp']);
   assert.equal(await page.evaluate(()=>window.fallbackPath),'Fallback/Face-STToken.webp');
   await page.evaluate(()=>{
     actor.prototypeToken.texture.src='default.svg';

@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.1.2 - 2026-12-29
+
+- Use the configured Foundry file picker throughout Scene Tools, including Mook Maker, vehicle artwork and scene creation.
+- Remember the selected storage source for artwork sets. Older sets on Forge can find artwork in Forge Assets when User Data has no matches.
+- Support Forge Assets for Token Creator folder previews and uploads.
+
 ## 2.1.1 - 2026-12-27
 
 - Reconcile seated riders and orphaned vehicle assignments at startup and when the active GM changes.

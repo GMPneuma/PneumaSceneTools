@@ -24,7 +24,7 @@ try {
     let rows=Array.from({length:48},(_,i)=>({kind:i%2?"mook":"vehicle",name:i?`Category ${String(i).padStart(2,"0")}`:"Cars",folder:`tokens/category-${i}`}));
     window.game={user:{isGM:true},settings:{register() {},registerMenu(_id,_key,data) {(window.Menus??={})[_key]=data.type;},get() {return rows;},async set(_id,_key,value) {rows=value;window.saved=value;}}};
     window.ui={notifications:{error(message) {window.error=message;}}};
-    window.FilePicker=class {constructor(options) {this.options=options;}render() {this.options.callback("tokens/ncpd");}};
+    window.FilePicker=class {static implementation=class extends this {activeSource="forgevtt";};constructor(options) {this.options=options;}render() {this.options.callback("tokens/ncpd");}};
     window.browseStats={active:0,max:0,calls:0};
     window.FilePicker.browse=async()=>{browseStats.calls++;browseStats.active++;browseStats.max=Math.max(browseStats.max,browseStats.active);await new Promise(resolve=>setTimeout(resolve,40));browseStats.active--;return {files:["/sample.svg"]};};
     window.loadTexture=async()=>({width:200,height:300});window.foundry={utils:{randomID:()=>crypto.randomUUID()}};
@@ -159,7 +159,7 @@ try {
   assert.equal(await page.evaluate(()=>writes),4);
   assert.equal(await page.evaluate(()=>saved.filter(row=>row.category==='Night City').length),2);
   assert.equal(await page.evaluate(()=>saved.filter(row=>row.kind==='mook').length),25);
-  assert.equal(await page.evaluate(()=>saved.some(row=>row.name==='Corporate Mooks' && row.kind==='mook')),true);
+  assert.equal(await page.evaluate(()=>saved.some(row=>row.name==='Corporate Mooks' && row.kind==='mook' && row.source==='forgevtt')),true);
   assert.equal(await page.evaluate(()=>JSON.stringify(saved.filter(row=>row.kind==='vehicle'))===vehicleSaved),true,'Saving previously opened Mook dialog retains new vehicle edits');
   assert.equal(await page.evaluate(()=>saved.some(row=>row.name==='Street Mooks')),true);
   for (const menu of ['mookArtworkMenu','vehicleArtworkMenu']) {
@@ -178,8 +178,8 @@ try {
     FilePicker.prototype._onRender=function() {};
     FilePicker.prototype.setPosition=function() {};
     FilePicker.prototype.close=async function() {};
-    const {ArtworkFolderPicker}=await import('/scripts/artwork-folder-picker.js');
-    window.folderPicker=new ArtworkFolderPicker({type:'folder',current:'tokens/cars'});
+    const {ArtworkFolderPickerClass}=await import('/scripts/artwork-folder-picker.js');
+    window.folderPicker=new (ArtworkFolderPickerClass())({type:'folder',current:'tokens/cars'});
     folderPicker.activeSource='data';folderPicker.target='tokens/cars';
     window.folderRequests=[];FilePicker.browse=async(source,target)=>{folderRequests.push({source,target});return {files:['/sample.svg','notes.txt']};};
     const root=document.createElement('div');root.className='test-folder-picker';root.innerHTML='<div class="filepicker-body"></div><button type="button">Select folder</button>';document.body.append(root);

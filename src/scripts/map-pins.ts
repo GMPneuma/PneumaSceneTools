@@ -1,5 +1,5 @@
 import {renderSceneTemplate} from "./scene-templates.js";
-import {NativeFilePicker} from "./file-picker.js";
+import {filePicker} from "./file-picker.js";
 import {confirmDialog} from "./scene-dialog.js";
 import {ScenePanel, SceneWindow} from "./scene-window.js";
 import {addSceneButton, type SceneTools} from "./scene-controls.js";
@@ -208,7 +208,7 @@ function renderPinConfig(app:PinNoteSheet,root:HTMLElement):void {
   image.closest(".form-group")!.before(imageRow);
   imageRow.querySelector("button")!.addEventListener("click",()=>{
     const field=imageRow.querySelector("input")!;
-    new NativeFilePicker({type:"image",current:field.value,callback:path=>{field.value=path;field.dispatchEvent(new Event("change",{bubbles:true}));}}).render(true);
+    new (filePicker())({type:"image",current:field.value,callback:path=>{field.value=path;field.dispatchEvent(new Event("change",{bubbles:true}));}}).render(true);
   });
   const description=special.querySelector<HTMLSelectElement>(`[name="${prefix}.descriptionPageId"]`)!;
   const entry=basic.querySelector<HTMLSelectElement>('[name="entryId"]');

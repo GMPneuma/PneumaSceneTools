@@ -1,4 +1,4 @@
-import {NativeFilePicker} from "../file-picker.js";
+import {filePicker} from "../file-picker.js";
 import {confirmDialog} from "../scene-dialog.js";
 import {SceneWindow} from "../scene-window.js";
 import {addSceneButton, type SceneTools} from "../scene-controls.js";
@@ -334,7 +334,7 @@ class HazardEditor extends SceneWindow {
     this.refresh();
   }
 
-  private async chooseTokenIcon(): Promise<void> {new NativeFilePicker({type: "image", current: this.draft.tokenIcon, callback: path => {this.draft.tokenIcon = path; this.refresh();}}).browse();}
+  private async chooseTokenIcon(): Promise<void> {new (filePicker())({type: "image", current: this.draft.tokenIcon, callback: path => {this.draft.tokenIcon = path; this.refresh();}}).browse();}
 
   private async createAccessPoint(): Promise<void> {
     this.resetMissingReferences();

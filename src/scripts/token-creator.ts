@@ -1,10 +1,10 @@
 import {bindPresets, registerPresets, type Style} from './token-presets.js';
-import {NativeFilePicker} from './file-picker.js';
+import {filePicker} from './file-picker.js';
 import {applyScene, registerTokenArtControls, sceneTargets} from './token-art-controls.js';
 import {bindFrameList, registerTokenFrames} from './token-frames.js';
 import type {NativeSettingScope} from './user-scope.js';
 import {analyze, customFrame, paint, type Shape, type Frame} from './token-render.js';
-import {destination,downloadToken,matchTokenFile,numberedToken,writeToken} from './token-files.js';
+import {tokenFolder,selectedTokenFolder,destination,downloadToken,matchTokenFile,numberedToken,writeToken} from './token-files.js';
 
 import {designFor, load, registerDynamicTokens, viewFor, type Design} from './token-dynamic.js';
 
@@ -350,7 +350,8 @@ async function openCreator(actor: Subject, automatic = false, placed?:TokenDocum
       }
       box.textContent = 'Checking...';
       button.disabled = true;
-      if (!listings.has(dir)) listings.set(dir,NativeFilePicker.browse('data',dir).then(result=>result.files));
+      const {storage,target} = tokenFolder(dir);
+      if (!listings.has(dir)) listings.set(dir,filePicker().browse(storage,target).then(result=>result.files));
       void listings.get(dir)!.then(files=>{
         if (version !== previewVersion || !dialog.rendered) return;
         const match = matchTokenFile(files,name);
@@ -639,7 +640,7 @@ export function registerTokenCreator() {
         <label>Token resolution<select name="tokenCreatorSize">
           <option value="256">256 px</option><option value="512">512 px</option><option value="1024">1024 px</option>
         </select></label>
-        <label>Save Token folder<input type="text" name="tokenCreatorFolder"><button type="button" class="pvt-token-folder fa-solid fa-folder-open" aria-label="Choose User Data folder"></button></label>
+        <label>Save Token folder<input type="text" name="tokenCreatorFolder"><button type="button" class="pvt-token-folder fa-solid fa-folder-open" aria-label="Choose token folder"></button></label>
         <p class="hint">Leave blank to choose a folder when saving to Token Folder.</p>
       </div>`;
       const ring = host.querySelector<HTMLSelectElement>('[name=tokenCreatorRing]')!;
@@ -653,10 +654,11 @@ export function registerTokenCreator() {
       bindHex(host.querySelector('[name=tokenCreatorColor]')!,host.querySelector('[name=tokenCreatorColorHex]')!);
       const folder = host.querySelector<HTMLInputElement>('[name=tokenCreatorFolder]')!;
       host.querySelector<HTMLButtonElement>('.pvt-token-folder')!.onclick = () => {
-        const picker = new NativeFilePicker({type:'folder',current:folder.value,activeSource:'data',
+        const {storage,target} = tokenFolder(folder.value);
+        const picker = new (filePicker())({type:'folder',current:target,activeSource:storage,
           callback:path => {
-            if (picker.activeSource !== 'data') return void ui.notifications!.warn('Select a User Data folder.');
-            folder.value = path;
+            try { folder.value = selectedTokenFolder(picker.activeSource,path); }
+            catch (error) { report(error); }
           }});
         void picker.render(true);
       };

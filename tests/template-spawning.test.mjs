@@ -167,5 +167,36 @@ test("shared artwork classification uses native helpers after removing URL query
    assert.equal(source,'data');assert.equal(path,'tokens/sample/*');assert.equal(options.wildcard,true);
    return {files:['tokens/a.webp?v=2','tokens/b.webm#preview','tokens/c.txt','tokens/d.PNG']};
  }};
- assert.deepEqual(await listCategoryArtwork('tokens/sample/'),['tokens/a.webp?v=2','tokens/b.webm#preview','tokens/d.PNG']);
+ assert.deepEqual(await listCategoryArtwork({folder:'tokens/sample/'}),['tokens/a.webp?v=2','tokens/b.webm#preview','tokens/d.PNG']);
+});
+
+test("configured picker supports old Forge sets and keeps explicit sources separate",async t=>{
+  const {listCategoryArtwork,artworkKey}=await import('../dist/scripts/artwork-media.js');
+  const calls=[],folder='assets/etc',file='https://cdn.test/user/assets/etc/mook.webp';
+  const old=globalThis.FilePicker;
+  t.after(()=>{globalThis.FilePicker=old; delete globalThis.ForgeVTT;});
+  globalThis.ForgeVTT={usingTheForge:true,ASSETS_LIBRARY_URL_PREFIX:'https://cdn.test/'};
+  globalThis.FilePicker=class {
+    static implementation=class {
+      static async browse(source,path,options){
+        calls.push([source,path,options]);
+        if(source==='data') throw Error('Directory does not exist');
+        return {files:[file,'notes.txt']};
+      }
+    }
+  };
+  assert.deepEqual(await listCategoryArtwork({folder}),[file]);
+  assert.deepEqual(calls.map(c=>c.slice(0,2)),[['data',folder+'/*'],['forgevtt',folder]]);
+  const [set]=normalizeCategories([{name:'Guards',kind:'mook',folder,source:'forgevtt'}]);
+  assert.equal(set.source,'forgevtt');
+  assert.notEqual(artworkKey(set),artworkKey({folder}));
+  calls.length=0;
+  assert.deepEqual(await listCategoryArtwork(set),[file]);
+  assert.deepEqual(calls,[['forgevtt',folder,{}]]);
+  await listCategoryArtwork({folder:'https://cdn.test/user/assets/etc'});
+  assert.deepEqual(calls.pop(),['forgevtt',folder,{}]);
+  await assert.rejects(listCategoryArtwork({folder,source:'data'}),/Directory/);
+  assert.equal(calls.length,2);
+  await listCategoryArtwork({folder,source:'s3',bucket:'tokens'});
+  assert.equal(calls.at(-1)[2].bucket,'tokens');
 });

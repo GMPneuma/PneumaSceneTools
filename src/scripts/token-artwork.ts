@@ -2,12 +2,12 @@ import {choiceDialog, SceneWindow} from "./scene-window.js";
 import {MODULE_ID} from "./settings.js";
 import {defaultNameRecipe,editNameRecipe,validateNameRecipe,type NameRecipe} from './mookmaker/names.js';
 import {snapSeatPosition, validateSeatLayout, type SeatLayout} from "./vehicle-seats-model.js";
-import {listCategoryArtwork, artworkPreview, isArtworkVideo} from "./artwork-media.js";
+import {type ArtworkLocation, listCategoryArtwork, artworkPreview, isArtworkVideo} from "./artwork-media.js";
 import {artworkTree, categoryName} from "./artwork-tree.js";
 import type {NativeSettingScope} from "./user-scope.js";
 
 export type SpawnKind = "mook" | "vehicle";
-export interface ArtworkCategory {name: string; category?: string; folder: string; kind: SpawnKind; width?: number; height?: number; scale?: number; seatLayout?: SeatLayout; nameRecipe?:NameRecipe}
+export interface ArtworkCategory extends ArtworkLocation {name: string; category?: string; kind: SpawnKind; width?: number; height?: number; scale?: number; seatLayout?: SeatLayout; nameRecipe?:NameRecipe}
 
 export function normalizeCategories(rows: ArtworkCategory[]): ArtworkCategory[] {
   const names = new Set<string>();
@@ -20,6 +20,8 @@ export function normalizeCategories(rows: ArtworkCategory[]): ArtworkCategory[] 
     if (names.has(key)) throw new Error(`Duplicate artwork set: ${name}`);
     names.add(key);
     const result: ArtworkCategory = {name, folder, kind: row.kind};
+    if (row.source) result.source = row.source;
+    if (row.source === "s3" && row.bucket) result.bucket = row.bucket;
     const category = categoryName(row.category);
     if (category !== "Uncategorized") {
       const id = row.kind + ":" + category.toLocaleLowerCase();
@@ -88,17 +90,17 @@ class ArtworkCategoriesForm extends SceneWindow {
     const generation = ++this.artworkGeneration;
     let browsing = 0;
     const waiting: (() => void)[] = [];
-    const browse = async (folder: string): Promise<string[]> => {
+    const browse = async (location: ArtworkLocation): Promise<string[]> => {
       if (browsing >= 4) await new Promise<void>(resolve => waiting.push(resolve));
       else browsing++;
-      try { return generation === this.artworkGeneration ? await listCategoryArtwork(folder) : []; }
+      try { return generation === this.artworkGeneration ? await listCategoryArtwork(location) : []; }
       finally { const next = waiting.shift(); if (next) next(); else browsing--; }
     };
-    const folderFiles = (folder: string) => {
-      const key = folder.trim().replaceAll("\\", "/").replace(/\/+$/, "");
+    const folderFiles = (row: ArtworkLocation) => {
+      const key = JSON.stringify([row.source,row.bucket,row.folder]);
       let files = folders.get(key);
       if (!files) {
-        files = browse(key).catch(error => {folders.delete(key); throw error;});
+        files = browse({...row}).catch(error => {folders.delete(key); throw error;});
         folders.set(key, files);
       }
       return files;
@@ -136,7 +138,7 @@ class ArtworkCategoriesForm extends SceneWindow {
       if (!row || !folder) {previewMessage.textContent = 'Choose an artwork folder to preview.';return;}
       previewMessage.textContent = 'Loading sample artwork…';
       try {
-        const files = await folderFiles(folder);
+        const files = await folderFiles(row);
         if (ticket !== request) return;
         if (!files.length) throw new Error('No artwork found in this folder.');
         const image = files.includes(row.seatLayout?.image ?? '') ? row.seatLayout!.image : files[0]!;
@@ -186,7 +188,7 @@ class ArtworkCategoriesForm extends SceneWindow {
         label.append(title);
         button.append(label);
         if (row.folder.trim()) {
-          thumbnails.set(button, () => { void folderFiles(row.folder).then(files => {
+          thumbnails.set(button, () => { void folderFiles(row).then(files => {
             if (!list.contains(button)) return;
             const path = files.find(file => !isArtworkVideo(file)) ?? files[0];
             if (!path) return;
@@ -276,8 +278,15 @@ class ArtworkCategoriesForm extends SceneWindow {
     });
     root.querySelector('[data-action="browse"]')!.addEventListener("click", () => {
       const row = this.rows[this.selected];if (!row) return;
-      void import("./artwork-folder-picker.js").then(({ArtworkFolderPicker}) => {
-        new ArtworkFolderPicker({type: "folder", current: row.folder, callback: path => {row.folder = path;refresh();}}).render(true);
+      void import("./artwork-folder-picker.js").then(({ArtworkFolderPickerClass}) => {
+        const picker = new (ArtworkFolderPickerClass())({type: "folder", current: row.folder,
+          ...(row.source ? {activeSource:row.source} : {}), callback: path => {
+            row.folder = path;
+            row.source = picker.activeSource;
+            row.bucket = row.source === "s3" ? picker.sources.s3?.bucket : undefined;
+            refresh();
+          }});
+        void picker.render(true);
       }).catch(error => {root.querySelector('[role="alert"]')!.textContent = String(error);});
     });
     refresh();

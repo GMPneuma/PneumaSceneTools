@@ -1,4 +1,4 @@
-import {NativeFilePicker} from './file-picker.js';
+import {filePicker} from './file-picker.js';
 import {load} from './token-dynamic.js';
 import {customFrame} from './token-render.js';
 
@@ -68,7 +68,7 @@ export function registerTokenFrames() {
         refresh();
         path.onchange = refresh;
         row.querySelector<HTMLButtonElement>('[data-browse]')!.onclick = () => {
-          new NativeFilePicker({type:'image',current:path.value,callback:value=>{
+          new (filePicker())({type:'image',current:path.value,callback:value=>{
             path.value = value;
             if (!name.value.trim()) name.value = value.split('/').pop()!.replace(/\.[^.]+$/,'').replace(/%20/g,' ');
             refresh();

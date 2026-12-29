@@ -1,5 +1,16 @@
-import {NativeFilePicker} from './file-picker.js';
+import {filePicker, forgePath, forgeSource} from './file-picker.js';
 const local = (path: string) => !/^(?:[a-z]+:|\/|icons\/|ui\/|systems\/|modules\/)/i.test(path);
+// Keep the existing string setting readable for User Data folders.
+export function tokenFolder(dir:string) {
+  return dir.startsWith('forgevtt:') ? {storage:forgeSource,target:dir.slice('forgevtt:'.length)} : {storage:'data' as const,target:dir};
+}
+
+export function selectedTokenFolder(storage:FilePicker.SourceType,path:string) {
+  if (storage === forgeSource) return 'forgevtt:' + forgePath(path).replace(/^\/+/, '');
+  if (storage === 'data') return path;
+  throw Error('Select a User Data or Forge Assets folder.');
+}
+
 const tokenSuffix = /-STToken(?: \(\d+\))?\.webp$/i;
 
 function filenameOf(path:string) {
@@ -62,20 +73,24 @@ export async function writeToken(canvas: HTMLCanvasElement, portrait: string, fo
                                  complete: (path: string) => Promise<void>, source = portrait,
                                  mode:'portrait'|'folder'|'bake' = 'portrait', previous?:string) {
   if (!game.user?.isGM) throw Error('Token Creator is GM-only.');
-  const picker = NativeFilePicker;
+  const picker = filePicker();
   const {dir, name:filename} = destination(portrait, folder, previous);
   const encoded = await encode(canvas);
 
-  async function upload(target: string) {
-    if (!target || !local(target) || target.split('/').includes('..')) throw new Error('Select a writable User Data subfolder.');
+  async function upload(dir: string) {
+    const {storage,target} = tokenFolder(dir);
+    if (!target || !local(target) || decodeURIComponent(target).split(/[\\/]/).includes('..')) throw new Error('Select a writable User Data or Forge Assets subfolder.');
     let name = filename;
     while (true) {
       const full = (decodeURIComponent(target) + '/' + name).toLowerCase();
-      const protectedArt = [source,portrait].some(path=>decodeURIComponent(path.split(/[?#]/)[0]!).toLowerCase() === full);
+      let protectedArt = [source,portrait].some(path=>decodeURIComponent(path.split(/[?#]/)[0]!).toLowerCase() === full);
       if (!protectedArt) {
-        const match = matchTokenFile((await picker.browse('data',target)).files,name);
+        const match = matchTokenFile((await picker.browse(storage,target)).files,name);
         if (!match) break;
         name = match.name;
+        // Forge returns CDN URLs even when the destination folder is relative.
+        protectedArt = [source,portrait].some(path=>decodeURIComponent(path.split(/[?#]/)[0]!).toLowerCase() ===
+          decodeURIComponent(match.path.split(/[?#]/)[0]!).toLowerCase());
       }
       const warning = document.createElement('p');
       warning.textContent = target + '/' + name + (protectedArt
@@ -92,7 +107,7 @@ export async function writeToken(canvas: HTMLCanvasElement, portrait: string, fo
       });
       if (!protectedArt && action === 'overwrite') break;
       if (action === 'number') {
-        const files = (await picker.browse('data',target)).files;
+        const files = (await picker.browse(storage,target)).files;
         const names = new Set(files.map(file=>filenameOf(file).toLowerCase()));
         const stem = name.replace(/(?: \(\d+\))?\.webp$/i,'');
         const sources = [source,portrait].map(path=>decodeURIComponent(path.split(/[?#]/)[0]!).toLowerCase());
@@ -122,7 +137,7 @@ export async function writeToken(canvas: HTMLCanvasElement, portrait: string, fo
     }
     const file = new File([encoded], name, {type:encoded.type});
     if (!game.user?.isGM) return;
-    const result = await picker.upload('data',target,file,{}, {notify:false});
+    const result = await picker.upload(storage,target,file,{}, {notify:false});
     if (!result || !result.path) throw new Error('Upload failed. Check folder and upload permissions.');
     return result.path;
   }
@@ -130,8 +145,7 @@ export async function writeToken(canvas: HTMLCanvasElement, portrait: string, fo
   function chooseFolder() {
     const fallback = new picker({type:'folder', activeSource:'data', callback: async target => {
       try {
-        if (fallback.activeSource !== 'data') throw new Error('Select a User Data folder.');
-        const saved = await upload(target);
+        const saved = await upload(selectedTokenFolder(fallback.activeSource,target));
         if (saved) await complete(saved);
       } catch (e) { ui.notifications!.error(String(e)); }
     }});
@@ -141,7 +155,7 @@ export async function writeToken(canvas: HTMLCanvasElement, portrait: string, fo
   let path;
   try { path = await upload(dir); }
   catch (error) {
-    ui.notifications!.warn(error instanceof Error ? error.message : 'Select a writable User Data folder.');
+    ui.notifications!.warn(error instanceof Error ? error.message : 'Select a writable User Data or Forge Assets folder.');
     chooseFolder();
     return;
   }

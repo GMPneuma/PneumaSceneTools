@@ -1,5 +1,5 @@
 import {renderSceneTemplate} from "./scene-templates.js";
-import {NativeFilePicker} from "./file-picker.js";
+import {filePicker} from "./file-picker.js";
 import {confirmDialog} from "./scene-dialog.js";
 import {ScenePanel, choiceDialog} from "./scene-window.js";
 import {MODULE_ID} from "./settings.js";
@@ -10,7 +10,7 @@ import {playersControlVehicle, setPlayerVehicleControl, requestSeatAction, syncV
 import {mountSeatEditor} from "./vehicle-seat-editor.js";
 import {validateSeatLayout, type SeatLayout, assignment, isPassenger, riders, seatFlag, seatLayout} from "./vehicle-seats-model.js";
 import {armoredChassisData} from "./vehicle-chassis.js";
-import {isArtworkVideo, listCategoryArtwork} from "./artwork-media.js";
+import {artworkKey, isArtworkVideo, listCategoryArtwork} from "./artwork-media.js";
 import {vehicleFootprintSize, vehicleGridFootprintSize} from "./vehicle-rotation-geometry.js";
 import {getVehicleBaseSize} from "./vehicle-footprint.js";
 import {isPromotedVehicle, promoteVehicle} from "./vehicle-promotion.js";
@@ -20,7 +20,7 @@ export async function vehicleArtworkUpdate(token: TokenDocument, category: Artwo
   const footprint = token.parent?.grid.type === 1 ? vehicleGridFootprintSize({width,height}, token.rotation) : vehicleFootprintSize({width,height}, token.rotation);
   const update: Record<string, unknown> = {...footprint, "texture.src": image, "delta.img": image,
     "texture.scaleX": category.scale ?? 1, "texture.scaleY": category.scale ?? 1,
-    [`flags.${MODULE_ID}.vehicleFootprint`]: {width,height}, [`flags.${MODULE_ID}.vehicleArtworkCategory`]: category.folder};
+    [`flags.${MODULE_ID}.vehicleFootprint`]: {width,height}, [`flags.${MODULE_ID}.vehicleArtworkCategory`]: artworkKey(category)};
   if (category.seatLayout) {
     if (category.seatLayout.seats.length < capacity) throw new Error(`This artwork defines ${category.seatLayout.seats.length} seat positions; this vehicle needs ${capacity}. Add positions in the seat preview before saving.`);
     const texture = await loadTexture(image);
@@ -64,14 +64,14 @@ export async function saveVehicleConfig(token: TokenDocument, stats: VehicleStat
   if (appearance) {
     image = appearance.layout.image;
     if (riders(token).length && image !== token.texture.src) throw new Error("Exit the vehicle before changing artwork.");
-    const category = artwork && artwork !== "__manual" ? artworkCategories("vehicle").find(row => row.folder === artwork) : undefined;
+    const category = artwork && artwork !== "__manual" ? artworkCategories("vehicle").find(row => artworkKey(row) === artwork) : undefined;
     if (artwork && artwork !== "__manual" && !category) throw new Error("That artwork set no longer exists.");
     categoryUpdate = await vehicleArtworkUpdate(token, {...category, name: category?.name ?? "Manual", kind: "vehicle", folder: category?.folder ?? "", width: appearance.width, height: appearance.height, scale: appearance.scale, seatLayout: appearance.layout}, image, stats.seats);
   } else if (artwork && artwork !== seatFlag(token, "vehicleArtworkCategory")) {
-    const category = artworkCategories("vehicle").find(row => row.folder === artwork);
+    const category = artworkCategories("vehicle").find(row => artworkKey(row) === artwork);
     if (!category) throw new Error("That artwork set no longer exists.");
     if (riders(token).length) throw new Error("Exit the vehicle before changing artwork so seat positions can be checked.");
-    const files = await listCategoryArtwork(category.folder);
+    const files = await listCategoryArtwork(category);
     if (!files.length) throw new Error("No token artwork found in this set.");
     image = files[Math.floor(Math.random() * files.length)]!;
     categoryUpdate = await vehicleArtworkUpdate(token, category, image, stats.seats);
@@ -112,7 +112,7 @@ export async function openVehicleConfig(token: TokenDocument): Promise<void> {
   const content = await renderSceneTemplate(`modules/${MODULE_ID}/templates/vehicle-config.hbs`, {stats: initial, gm: true, selectedArtwork: selected ?? "",
     canPromote: !token.actorLink, linked: token.actorLink,
     width: base.width, height: base.height, scale: Math.abs(token.texture.scaleX ?? 1),
-    artwork: categories.map(row => ({...row,category:categoryName(row.category),width:row.width ?? 2,height:row.height ?? 3,seatCount:row.seatLayout?.seats.length ?? 0,selected:row.folder === selected}))});
+    artwork: categories.map(row => ({...row,folder:artworkKey(row),category:categoryName(row.category),width:row.width ?? 2,height:row.height ?? 3,seatCount:row.seatLayout?.seats.length ?? 0,selected:artworkKey(row) === selected}))});
   const dialog = new ScenePanel({title: `Configure ${token.name}`, content,  close: () => {closed = true;disposeSizing();}, render: html => {
     const root = (html as JQuery)[0]!, alert = root.querySelector<HTMLElement>('[data-config-error]')!;
     // This dialog has form controls rather than native Dialog footer buttons.
@@ -179,7 +179,7 @@ export async function openVehicleConfig(token: TokenDocument): Promise<void> {
       const markup = await renderSceneTemplate(`modules/${MODULE_ID}/templates/vehicle-seat-controls.hbs`, {image,video:isArtworkVideo(image)});
       if (closed || request !== ticket) return;
       layout = draft;host.innerHTML = markup;
-      const category = categories.find(row => row.folder === choice.value);
+      const category = categories.find(row => artworkKey(row) === choice.value);
       setupBaseline = category
         ? signature(category.seatLayout?.seats ?? [],category.width ?? base.width,category.height ?? base.height,category.scale ?? 1)
         : signature(draft.seats,number('width'),number('height'),number('scale'));
@@ -215,9 +215,9 @@ export async function openVehicleConfig(token: TokenDocument): Promise<void> {
           await load(token.texture.src!,seatLayout(token) ?? undefined,request);
         } else if (choice.value === "__manual") {layout = undefined;status.textContent = "Choose an artwork file.";failed = true;}
         else {
-          const category = categories.find(row => row.folder === choice.value);
+          const category = categories.find(row => artworkKey(row) === choice.value);
           if (!category) throw new Error("That artwork set no longer exists.");
-          const files = await listCategoryArtwork(category.folder);
+          const files = await listCategoryArtwork(category);
           if (closed || request !== ticket) return;
           if (!files.length) throw new Error("No token artwork found in this set.");
           const image = files.includes(category.seatLayout?.image ?? '') ? category.seatLayout!.image : files[0]!;
@@ -247,7 +247,7 @@ export async function openVehicleConfig(token: TokenDocument): Promise<void> {
       if (busy || loading || button.dataset.category === choice.value) return;
       replaceArtwork(async () => {choice.value = button.dataset.category!;refreshCategories();await preview();});
     }));
-    const current = categories.find(row=>row.folder === selected);
+    const current = categories.find(row=>artworkKey(row) === selected);
     const tree = artworkTree(root.querySelector<HTMLElement>('.vehicle-category-list tbody')!, current && categoryName(current.category));
     root.querySelector<HTMLInputElement>('[data-category-filter]')!.addEventListener('input', event => {
       const matches = tree.filter((event.target as HTMLInputElement).value);
@@ -255,7 +255,7 @@ export async function openVehicleConfig(token: TokenDocument): Promise<void> {
     });
     refreshCategories();
     root.querySelector('[data-action="artwork-file"]')!.addEventListener('click',() => {
-      new NativeFilePicker({type:"imagevideo",current:layout?.image ?? token.texture.src!,callback:path => {if (!closed && !busy && path !== layout?.image) replaceArtwork(() => preview(path));}}).render(true);
+      new (filePicker())({type:"imagevideo",current:layout?.image ?? token.texture.src!,callback:path => {if (!closed && !busy && path !== layout?.image) replaceArtwork(() => preview(path));}}).render(true);
     });
     for (const name of ['width','height','scale']) field(name).addEventListener('input',() => {dirty = true;resize();});
     const drive = root.querySelector<HTMLInputElement>('[name="playersCanDrive"]');

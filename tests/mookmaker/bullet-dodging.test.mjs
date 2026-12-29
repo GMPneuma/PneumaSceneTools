@@ -262,7 +262,7 @@ if (process.env.PNEUMA_PLAYWRIGHT_MODULE) {
       window.CONST={...window.CONST,TABLE_RESULT_TYPES:{TEXT:'text'}};
       const tables=['defaultM','defaultF','corpM','corpF'].map(id=>({id,name:'Names '+id.slice(0,-1)+' ('+id.at(-1)+')',roll:async()=>({results:[{type:'text',description:id}]})}));
       game.tables={contents:tables,get:id=>tables.find(t=>t.id===id)};
-      window.pending=[];window.FilePicker=class{constructor(options){window.manualPicker=options;}render(){}static browse(){return new Promise(resolve=>pending.push(resolve));}};
+      window.pending=[];window.FilePicker=class{static implementation=class{constructor(options){window.manualPicker=options;}render(){}static browse(){return new Promise(resolve=>pending.push(resolve));}};};
       const items=[];items.get=id=>items.find(i=>i.id===id);
       const actor={name:'Mook',img:'/old.png',items,system:{stats:{move:{value:4},body:{value:4},will:{value:3},ref:{value:5}},derivedStats:{hp:{value:30,max:30}},roleInfo:{activeRole:''}}};
       window.token={actor,document:{name:'Mook',texture:{src:'/art.png'},displayName:0,disposition:-1,actorLink:false,delta:{update:async data=>write(actor,data)},update:async function(data){write(this,data);}}};

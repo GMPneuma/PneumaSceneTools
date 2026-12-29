@@ -1,6 +1,6 @@
 import {viewPreference} from "./view-preference.js";
 import type {NativeSettingScope} from "./user-scope.js";
-import {NativeFilePicker} from "./file-picker.js";
+import {filePicker, forgePath, forgeSource} from "./file-picker.js";
 import {confirmDialog} from "./scene-dialog.js";
 import {SceneWindow} from "./scene-window.js";
 import {addSceneButton, type SceneTools} from "./scene-controls.js";
@@ -12,7 +12,7 @@ import {basename} from "./scene-data.js";
 import {bounded} from "./io.js";
 import {isVideo} from "./matching.js";
 import {registerModularCanvas, startModularCanvas, setModularCanvasBusy, refreshModularCanvas} from "./modular-canvas.js";
-import {ArtworkFolderPicker} from "./artwork-folder-picker.js";
+import {ArtworkFolderPickerClass} from "./artwork-folder-picker.js";
 import {cellTile, createModularScene, createNamedModularScene, modularLayout, placeModularTile, requireGM} from "./modular-scenes.js";
 
 interface Collection {id: string; name: string; path: string; source: FilePicker.SourceType; bucket?: string}
@@ -229,7 +229,7 @@ export class ModularSceneCreator extends SceneWindow {
     this.saveMemory();
     this.files = []; this.chosen = ""; this.preview = ""; this.search = "";
     if (!collection) return;
-    const result = await bounded(NativeFilePicker.browse(collection.source, collection.path, {bucket: collection.bucket}), new AbortController().signal);
+    const result = await bounded(filePicker().browse(collection.source, collection.source === forgeSource ? forgePath(collection.path) : collection.path, {bucket: collection.bucket}), new AbortController().signal);
     if (request !== this.request) return;
     this.files = result.files.filter(imageFile).sort((a, b) => basename(a).localeCompare(basename(b), undefined, {numeric: true}));
     this.status = this.files.length ? `${this.files.length} images. Select a tile below. Each collection uses the images directly inside its folder.` : "No supported images in this folder. Add its image subfolder as a collection.";
@@ -240,7 +240,7 @@ export class ModularSceneCreator extends SceneWindow {
       this.saveMemory();this.preview = '';this.chosen = '';return;
     }
     if (action === "add") {
-      const picker = new ArtworkFolderPicker({type: "folder", callback: path => {
+      const picker = new (ArtworkFolderPickerClass())({type: "folder", callback: path => {
         void this.run(async () => {
           const name = await foundry.applications.api.DialogV2.prompt({window: {title: "Add Modular Collection"}, content: '<div class="form-group"><label>Collection name</label><input name="collectionName" type="text" maxlength="100" /></div>', rejectClose: false, ok: {label: "Add Collection", callback: (_event, button) => String(button.form?.querySelector<HTMLInputElement>('[name=collectionName]')?.value ?? "").trim()}});
           if (!name) return;

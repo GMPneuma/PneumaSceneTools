@@ -1,4 +1,4 @@
-import {NativeFilePicker} from "./file-picker.js";
+import {filePicker} from "./file-picker.js";
 import {SceneWindow} from "./scene-window.js";
 import {bounded} from "./io.js";
 import {MODULE_ID} from "./settings.js";
@@ -8,7 +8,7 @@ import {planSelection, readSelection, setupSelection} from "./planning.js";
 import {prepareScene, buildScene, applySceneOverrides, type PreparedScene} from "./scene-import.js";
 import {ensureSceneToolsFolder, WORLD_FOLDERS} from "./world-folders.js";
 import {refreshSceneThumbnail} from "./scene-thumbnail.js";
-import {SceneFolderPicker} from "./scene-folder-picker.js";
+import {SceneFolderPickerClass} from "./scene-folder-picker.js";
 import {isNetspaceScene, requireSceneToolsDestination} from "./netspace-scene.js";
 
 const rootElement = (html: JQuery | HTMLElement) => html instanceof HTMLElement ? html : html[0]!;
@@ -53,7 +53,7 @@ export class SceneCreator extends SceneWindow {
   private folderStep = true;
   private folderPath = "";
   private folderLoading = false;
-  private folderPicker = new SceneFolderPicker((loading,error)=>{
+  private folderPicker = new (SceneFolderPickerClass())((loading,error)=>{
     this.folderLoading = loading;
     const root = this.element;
     if (!this.folderStep || !root) return;
@@ -111,7 +111,7 @@ export class SceneCreator extends SceneWindow {
     });
     if (!this.reviewing) {
       setupSelection(root,this.selection,this.map);
-      root.querySelector("[data-browse-json]")!.addEventListener("click",()=>new NativeFilePicker({type:"any",callback:path=>{
+      root.querySelector("[data-browse-json]")!.addEventListener("click",()=>new (filePicker())({type:"any",callback:path=>{
         void (async()=>{
           const response=await fetch(path,{signal:AbortSignal.timeout(15000)});
           if (!response.ok) throw new Error(`Could not read Scene file: HTTP ${response.status}`);
@@ -176,7 +176,7 @@ export class SceneCreator extends SceneWindow {
         const cancel = root.querySelector<HTMLButtonElement>('[data-cancel-scan]')!; cancel.hidden = false;
         const status = root.querySelector<HTMLElement>('[data-folder-status]')!;
         try {
-          const scan = await scanFolders(path,target=>NativeFilePicker.browse(source,target,{bucket:source === "s3" ? bucket : undefined}),count=>{status.textContent = `Searching folders: ${count}`;},cancellation.signal);
+          const scan = await scanFolders(path,target=>filePicker().browse(source,target,{bucket:source === "s3" ? bucket : undefined}),count=>{status.textContent = `Searching folders: ${count}`;},cancellation.signal);
           if (!scan.files.includes(selectedMap)) throw new Error("The selected map was not found in this folder. Select an available map file.");
           status.textContent = "Reading Scene files…";
           const found = await readImports(scan.files,undefined,cancellation.signal);
