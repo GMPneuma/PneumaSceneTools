@@ -227,6 +227,8 @@ try {
    rightColumn.append(netColumn);checkSeatPlacement();netColumn.remove();
    netColumn.className='col right pneuma-combat-column';netColumn.innerHTML='<button data-self-interface-toggle>Interface</button>';
    rightColumn.prepend(netColumn);checkSeatPlacement();netColumn.remove();
+   netColumn.innerHTML='<button class="control-icon">Attack</button>';
+   rightColumn.append(netColumn);checkSeatPlacement();netColumn.remove();
    if(getComputedStyle(seatGroup).position!=='absolute')throw Error('Vehicle-only HUD placement changed');
    root.remove();game.settings=previous.settings;game.modules=previous.modules;foundry.data=previous.data;
  });
@@ -320,16 +322,33 @@ try {
  assert.equal(await page.locator('.pneuma-vehicle-controls .test-dv').count(),0);
  await page.evaluate(()=>{
   game.user.isGM=true;vehicle.object={visible:true};canvas.tokens.controlled=[{document:rider}];
-  window.showStandalone=()=>{const root=document.querySelector('#token-hud');root.innerHTML='<div class="col right pneuma-combat-column"></div>';Hooks.fire('renderTokenHUD',{object:{document:vehicle,controlled:false}},root);};showStandalone();
+  window.showStandalone=()=>{const root=document.querySelector('#token-hud');root.innerHTML='<div><div class="col right pneuma-combat-column" style="left:100%"><button class="control-icon">Gun</button><button class="control-icon">Melee</button><button class="control-icon">Grenade</button></div></div>';Hooks.fire('renderTokenHUD',{object:{document:vehicle,controlled:false}},root);};showStandalone();
  });
- assert.equal(await page.locator('#token-hud > .pneuma-vehicle-controls [aria-label="Enter/Exit"]').count(),1,'Unselected vehicle standalone HUD offers seats');
+ assert.equal(await page.locator('#token-hud .pneuma-combat-column [aria-label="Enter/Exit"]').count(),1,'Unselected vehicle standalone HUD offers seats');
  assert.equal(await page.locator('#token-hud > .col.left').count(),0,'No synthetic native column');
- const standalonePosition=await page.evaluate(()=>{const root=document.querySelector('#token-hud').getBoundingClientRect(),controls=document.querySelector('.pneuma-vehicle-controls').getBoundingClientRect();return {root:root.left,right:controls.right,height:controls.height};});
+ const checkStandaloneSeat=async()=>{
+   const seat=page.getByRole('button',{name:'Enter/Exit',exact:true});
+   const box=await seat.boundingBox();
+   const last=await page.getByRole('button',{name:'Grenade',exact:true}).boundingBox();
+   assert.ok(box.y>=last.y+last.height,'Seat clears the full combat column');
+   for(const button of [seat,page.getByRole('button',{name:'Melee',exact:true})])await button.click({trial:true,timeout:2000});
+ };
+ await checkStandaloneSeat();
+ await page.evaluate(()=>{
+   const root=document.querySelector('#token-hud');
+   root.style.width=root.style.height='100px';
+   root.style.transform='scale(1.5)';
+   root.append(root.querySelector('.pneuma-combat-column'));
+ });
+ await checkStandaloneSeat();
+ await page.evaluate(()=>document.querySelector('#token-hud').removeAttribute('style'));
+ const standalonePosition=await page.evaluate(()=>{const root=document.querySelector('#token-hud').getBoundingClientRect(),controls=document.querySelector('#token-hud > .pneuma-vehicle-controls').getBoundingClientRect();return {root:root.left,right:controls.right,height:controls.height};});
  assert.ok(standalonePosition.right<=standalonePosition.root && standalonePosition.height>0,'Standalone controls are visible to the left of the HUD');
  await page.locator('[aria-label="Enter/Exit"]').click();await page.waitForSelector('#token-hud [name="passenger"]');assert.equal(await page.locator('#token-hud [name="passenger"]').inputValue(),'Passenger');
  assert.equal(await page.evaluate(()=>canvas.tokens.controlled[0].document.id),'Passenger','Opening seats preserves selected character');
  await page.evaluate(()=>{document.querySelectorAll('.dialog').forEach(node=>node.remove());game.users.activeGM.isGM=true;game.user={id:'player',isGM:false};game.users.set('player',game.user);showStandalone();});
  assert.equal(await page.locator('[aria-label="Configure"]').count(),0);assert.equal(await page.locator('[aria-label="Enter/Exit"]').count(),1,'Player gets seats on unselected vehicle');
+ await checkStandaloneSeat();
  await page.locator('[aria-label="Enter/Exit"]').click();await page.waitForSelector('[data-selected-passenger]');
  assert.equal(await page.locator('[name="passenger"]').count(),0,'Players have no character picker');
  assert.equal(await page.locator('[data-selected-passenger]').textContent(),'Passenger');

@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.1.3 - 2027-01-01
+
+- Mook Maker now inherits the template's enabled Token Creator border for still images. Each Art Set can override it with its own design. Video tokens remain unframed.
+- Fixed Configure Token Border so GMs can edit and preview a border even when actor editing controls are disabled.
+- Moved vehicle Enter and Exit below shared HUD controls to prevent overlap with Combat Tools and NETTools.
+- Limited the artwork preview height in Private Tweaks Explorer for Mook Artwork, Vehicle Artwork and Modular Scene Creator.
+
 ## 2.1.2 - 2026-12-29
 
 - Use the configured Foundry file picker throughout Scene Tools, including Mook Maker, vehicle artwork and scene creation.

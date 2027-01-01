@@ -1,5 +1,6 @@
 # Implemented features
 
+- In Mook Artwork, check **Override template token border** and choose **Configure token border** to preview a set style in Token Creator. GMs can open this editor even when their actor editing controls are disabled. A placeholder appears while the sample loads or if no still image is available. Save the style, then save the artwork sets. When Mook Maker assigns a still image, unchecked sets and manual images inherit the template's enabled Token Creator design. Borders render dynamically on the placed token. Video artwork stays unframed.
 - File browsers use Foundry’s configured picker. Mook and vehicle artwork sets remember the selected storage source. On Forge, older sets try Forge Assets if User Data has no matching artwork.
 
 - The active GM reconciles seated riders and orphaned seat assignments at startup and on GM handoff. Patrol polling reads the cached enabled flag without copying routes.
@@ -62,7 +63,7 @@ The Soundboard follows the Playlists sidebar’s folder, playlist, and track ord
 
 - Scene Tools HUD icon sizing now samples native icon buttons instead of larger numeric controls such as elevation.
 - Scene Tools HUD icon color applies to both control groups, including the right-side vehicle Enter/Exit button.
-- Vehicle Enter/Exit sits below the native right-hand HUD controls when the NET Tools Interface shares the HUD, including through Combat Tools.
+- Vehicle Enter/Exit sits below the native right-hand controls when Combat Tools or NET Tools shares the HUD. On standalone Combat Tools HUDs it sits below the combat buttons.
 
 - Scene Tools HUD settings cover shared controls; configured patrol tokens have GM-only Edit Patrol and Start/Stop Patrol controls in the left HUD, with the toggle refreshed when the saved patrol changes.
 
@@ -467,6 +468,7 @@ Follow-up reliability fixes: promoted Actors drop default-template identity; pro
 
 - In **Mook Artwork** or **Vehicle Artwork**, click **Add Set**, choose an existing **Category** or **+ New category…**, and pick the folder. Both managers show a 36 px thumbnail for each visible set with available artwork.
 - Existing artwork sets appear under **Uncategorized** until assigned. Categories are separate for Mooks and Vehicles. A category disappears when its last set is moved or removed.
+- With Private Tweaks Explorer active, Mook Artwork, Vehicle Artwork and Modular Scene Creator's Add Collection picker limit the artwork preview to 32% of the window. Scroll the thumbnails to see more. The standard folder picker retains its existing layout.
 - Mook Artwork and Vehicle Artwork initially expand the selected set's category. Each category opens and closes independently. Clearing a search restores the previous expansions.
 - Both artwork editors show **Category** first, followed by **Set name** and **Artwork folder**. MookMaker and Configure Vehicle open one category at a time. MookMaker remembers each user's last expanded category.
 - In MookMaker, long artwork lists scroll inside the artwork column. Expanding a category leaves Stats and Gear in place.

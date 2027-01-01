@@ -22,8 +22,8 @@ declare global {
   }
 }
 type Subject = Actor.Implementation;
-function permitted(actor: Subject) {
-  return !!game.user?.isGM && !actor.isToken && !actor.pack && actor.isOwner;
+function permitted(actor?: Subject): actor is Subject {
+  return !!actor && !!game.user?.isGM && !actor.isToken && !actor.pack && actor.isOwner;
 }
 function placeholder(path:string|null|undefined) {
   return !path || path === CONST.DEFAULT_TOKEN ||
@@ -134,17 +134,27 @@ const content = `<div class="pvt-creator">
   </div>
 </div>`;
 
-async function openCreator(actor: Subject, automatic = false, placed?:TokenDocument.Implementation, closed?:()=>void) {
-  if (!permitted(actor) || !game.settings!.get(MODULE,'tokenCreatorEnabled')) { closed?.(); return; }
+export type Border = Omit<Design,'source'|'output'|'baked'|'destination'>;
+interface BorderEditor {name:string; sample:Promise<string | undefined>; border:Border; apply:(border:Border)=>void}
+
+export function editMookBorder(editor:BorderEditor) {
+  return openCreator(undefined,false,undefined,undefined,editor);
+}
+
+async function openCreator(actor: Subject | undefined, automatic = false, placed?:TokenDocument.Implementation, closed?:()=>void, editor?:BorderEditor) {
+  if (editor) {
+    if (!game.user?.isGM) throw Error('Only GMs can configure artwork sets.');
+  } else if (!permitted(actor) || !game.settings!.get(MODULE,'tokenCreatorEnabled')) { closed?.(); return; }
   const scene = game.scenes?.current;
-  const current = () => placed ?? actor.prototypeToken;
+  const current = () => placed ?? actor?.prototypeToken;
   const canUpdatePrototype = () => !placed || placed.actorLink;
-  const portrait = actor.img ?? CONST.DEFAULT_TOKEN;
-  const original = current().texture.src;
-  const token = original && !placeholder(original) && (placed || !actor.prototypeToken.randomImg) ? original : '';
+  // Open the set editor independently of remote folder and image availability.
+  const portrait = editor ? 'icons/svg/mystery-man.svg' : actor?.img ?? CONST.DEFAULT_TOKEN;
+  const original = current()?.texture.src;
+  const token = original && !placeholder(original) && (placed || !actor?.prototypeToken.randomImg) ? original : '';
   let saved = designFor(current(),true);
-  const snapshot = () => JSON.stringify([current().texture.src,current().ring.enabled,
-    !placed && actor.prototypeToken.randomImg,designFor(current(),true)]);
+  const snapshot = () => JSON.stringify([current()?.texture.src,current()?.ring.enabled,
+    !placed && actor?.prototypeToken.randomImg,designFor(current(),true)]);
   let baseline = snapshot();
   const paths = {portrait,token,saved:saved?.source ?? ''};
   let selection = saved && saved.source !== portrait && saved.source !== token ? 'saved'
@@ -158,8 +168,8 @@ async function openCreator(actor: Subject, automatic = false, placed?:TokenDocum
     ui.notifications!.warn('Saved artwork unavailable. Showing the current token.');
   }
   let result = analyze(image, paths[selection as keyof typeof paths]);
-  const unchanged = () => (actor.img ?? CONST.DEFAULT_TOKEN) === portrait && snapshot() === baseline;
-  if (automatic) {
+  const unchanged = () => (actor?.img ?? CONST.DEFAULT_TOKEN) === portrait && snapshot() === baseline;
+  if (automatic && actor) {
     if (result.confidence === 'medium') {
       const create = await foundry.applications.api.DialogV2.confirm({window:{title:'Possible token detected'} as foundry.applications.api.ApplicationV2.WindowConfiguration,
         content:'<p>This portrait may already have a ring. Use it as the token or open Token Creator?</p>',
@@ -176,10 +186,10 @@ async function openCreator(actor: Subject, automatic = false, placed?:TokenDocum
   const settings = game.settings!;
   let busy = false, loading = true;
   const dialog = new foundry.applications.api.DialogV2({
-    window:{title:'Token Creator · ' + actor.name}, classes:['pvt-creator-dialog'],position:{width:740},
+    window:{title:'Token Creator · ' + (editor?.name ?? actor?.name)}, classes:['pvt-creator-dialog'],position:{width:740},
     content:'<div class="pvt-creator-host"></div>', form:{closeOnSubmit:false},
     buttons:[
-      ...(['dynamic','portrait','folder'] as const).flatMap(output=>[
+      ...((editor ? [] : ['dynamic','portrait','folder']) as Output[]).flatMap(output=>[
         {action:'scene-'+output,label:'Tokens on Scene',callback:()=>updateFrom(output,'scene')},
         {action:'save-'+output,label:'Prototype Token',callback:()=>updateFrom(output,'prototype')},
       ]),
@@ -199,9 +209,14 @@ async function openCreator(actor: Subject, automatic = false, placed?:TokenDocum
   }
   host.outerHTML = content;
 
+  if (editor) {
+    root.querySelector('.pst-update-options')?.remove();
+    root.querySelector('.pst-export-actions')?.remove();
+    root.querySelector('[name=source]')?.closest('label')?.setAttribute('hidden','');
+  }
   const input = (name: string) => root.querySelector<HTMLInputElement>(`[name="${name}"]`)!;
   const canvas = root.querySelector('canvas')!;
-  canvas.width = canvas.height = saved?.resolution ?? Number(settings.get(MODULE,'tokenCreatorSize'));
+  canvas.width = canvas.height = editor?.border.resolution ?? saved?.resolution ?? Number(settings.get(MODULE,'tokenCreatorSize'));
   const ring = input('ring'), color = input('color'), source = input('source');
   const zoom = input('zoom'), rotation = input('rotation'), clear = input('clear'), background = input('background');
   const tint = input('tint'), tintHex = input('tintHex'), strength = input('strength');
@@ -227,7 +242,7 @@ async function openCreator(actor: Subject, automatic = false, placed?:TokenDocum
     if (designFor(doc,true)?.baked || numberedToken(src)) return src;
   }
   const sceneFiles = new Map<string,Set<string>>();
-  for (const doc of sceneTargets(scene,actor)) {
+  for (const doc of actor ? sceneTargets(scene,actor) : []) {
     const path = assignedFile(doc);
     if (!path) continue;
     const dir = directory(path);
@@ -235,7 +250,7 @@ async function openCreator(actor: Subject, automatic = false, placed?:TokenDocum
     sceneFiles.get(dir)!.add(path);
   }
   for (const files of sceneFiles.values()) if (files.size === 1) remember([...files][0]!);
-  for (const doc of [actor.prototypeToken,placed]) {
+  for (const doc of [actor?.prototypeToken,placed]) {
     const path = assignedFile(doc);
     if (path) remember(path);
   }
@@ -255,11 +270,12 @@ async function openCreator(actor: Subject, automatic = false, placed?:TokenDocum
       return !!active && !active.baked && active.source === active.output;
     };
     return {
-      tokens:sceneTargets(scene,actor).filter(dynamic),
-      prototype:canUpdatePrototype() && dynamic(actor.prototypeToken),
+      tokens:actor ? sceneTargets(scene,actor).filter(dynamic) : [],
+      prototype:!!actor && canUpdatePrototype() && dynamic(actor.prototypeToken),
     };
   }
   function refreshAssignments() {
+    if (!actor) return;
     const targets = dynamicTargets();
     saveButton.disabled = !targets.prototype && !targets.tokens.length;
     saveButton.title = saveButton.disabled ? 'Assign dynamic artwork first.' :
@@ -494,7 +510,23 @@ async function openCreator(actor: Subject, automatic = false, placed?:TokenDocum
     return design();
   },applyStyle);
   reset();
-  if (saved && saved.source === paths[selection as keyof typeof paths]) {
+  if (editor) {
+    x = editor.border.x; y = editor.border.y;
+    result.radius = editor.border.radius;
+    await applyStyle(editor.border);
+    const hint = root.querySelector<HTMLElement>('[data-detection]')!;
+    hint.textContent = 'Loading artwork set preview…';
+    void editor.sample.then(async path => {
+      if (!path || !root.isConnected) return false;
+      const preview = await load(path);
+      if (!root.isConnected) return false;
+      image = preview;
+      draw();
+      return true;
+    }).catch(() => false).then(loaded => {
+      hint.textContent = loaded ? '' : 'Using a placeholder because no still image could be loaded.';
+    });
+  } else if (saved && saved.source === paths[selection as keyof typeof paths]) {
     x = saved.x; y = saved.y;
     result.radius = saved.radius;
     await applyStyle(saved);
@@ -516,7 +548,7 @@ async function openCreator(actor: Subject, automatic = false, placed?:TokenDocum
       const patch = {texture:{src:saved.source},flags:{[MODULE]:{creator:null,artEnabled:false}}};
       if (placed) await placed.update(patch);
       else if (permitted(actor)) await actor.update({prototypeToken:patch});
-      if (current().texture.src !== saved.source || designFor(current(),true)) throw Error('Foundry did not clear the token design.');
+      if (current()?.texture.src !== saved.source || designFor(current(),true)) throw Error('Foundry did not clear the token design.');
       await dialog.close();
     } catch (error) { report(error); }
     finally { busy = false; }
@@ -526,13 +558,20 @@ async function openCreator(actor: Subject, automatic = false, placed?:TokenDocum
     if (ring.value === 'custom' && !frame) { ui.notifications!.warn('Choose a custom frame first.'); return false; }
     return true;
   }
-  root.querySelector<HTMLButtonElement>('[data-browser-download]')!.onclick = () => void save('download');
+  if (!editor) root.querySelector<HTMLButtonElement>('[data-browser-download]')!.onclick = () => void save('download');
   function refreshSavedDesign() {
     saved = designFor(current(),true);
     baseline = snapshot();
     remove.hidden = !saved;
   }
   async function saveDynamic() {
+    if (editor) {
+      if (!game.user?.isGM || busy || loading || !valid()) return;
+      const {source,output,baked,destination,...border} = design();
+      editor.apply(border);
+      await dialog.close();
+      return;
+    }
     if (!permitted(actor) || busy || loading || !valid()) return;
     if (!unchanged() || scene !== game.scenes?.current) return ui.notifications!.warn('Artwork or scene changed. Reopen Token Creator.');
     const {tokens,prototype} = dynamicTargets();
@@ -573,7 +612,7 @@ async function openCreator(actor: Subject, automatic = false, placed?:TokenDocum
         if (matches.some(doc=>!doc.canUserModify(game.user!,'update'))) throw Error('You cannot edit all matching tokens.');
       }
       async function commit(path:string) {
-        if (!dialog.rendered) return;
+        if (!dialog.rendered || !permitted(actor)) return;
         if (!unchanged()) throw Error('Artwork changed. Reopen Token Creator.');
         if (target === 'prototype' && canUpdatePrototype()) await assign(actor,path,draft);
         else if (sceneEdit && scene) await applyScene(scene,sceneTargets(scene,actor),{...draft,output:path});

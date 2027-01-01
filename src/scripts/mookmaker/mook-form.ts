@@ -214,6 +214,7 @@ export async function showMookMakerMenu(token: Token): Promise<void> {
           } else if (artworkChoice.value) {
             if (!artwork) throw new Error('Wait for artwork to load or click the selected set to clear it.');
             changes.artwork = artwork;
+            changes.border = categories[Number(artworkChoice.value)]?.border;
           }
         }
         catch (error) { ui.notifications?.warn(error instanceof Error ? error.message : String(error)); return; }

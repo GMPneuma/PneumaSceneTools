@@ -9,6 +9,19 @@ try {
   await page.addStyleTag({content:await readFile('dist/styles/pneuma-scenetools.css','utf8')});
   await page.addStyleTag({content:'body{width:700px;margin:16px;background:#eee;font:14px Arial}button,input,select{box-sizing:border-box}fieldset{min-width:0}button{width:100%}'});
   await page.screenshot({path:'docs/scene-wizard-folder-preview.png'});
+  const embedded=page.locator('#pneuma-scene-folder-picker');
+  assert.equal(await embedded.locator('ul.directory').evaluate(list=>getComputedStyle(list).listStyleType),'none');
+  assert.equal(await embedded.evaluate(form=>{
+    const host=form.closest('[data-native-folder]');
+    const tiles=document.createElement('ul');
+    tiles.className='directory files-list tiles';
+    tiles.innerHTML='<li class="picked"><img width="4000" alt="map"></li>';
+    form.append(tiles);
+    const fits=host.scrollWidth<=host.clientWidth && getComputedStyle(tiles).display==='grid'
+      && getComputedStyle(tiles.firstChild).outlineStyle==='solid';
+    tiles.remove();
+    return fits;
+  }),true);
   assert.equal(await page.locator('form').count(),2);
   assert.equal(await page.evaluate(()=>globalThis.pickerWindows??0),0);
   await page.locator('[data-native-folder] [data-path="maps/empty"]').click();

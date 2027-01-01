@@ -13,7 +13,10 @@ export function hudControls(root: HTMLElement, side: "left" | "right" = "left"):
   group.dataset.hudSide = side;
   group.setAttribute("role", "group");
   group.setAttribute("aria-label", "Scene Tools controls");
-  (root.querySelector(":scope > .col." + side + ":not(.pneuma-combat-column)") ?? root).append(group);
+  const native = root.querySelector(":scope > .col." + side + ":not(.pneuma-combat-column)");
+  // A standalone combat HUD has only the action column, sometimes inside a template wrapper.
+  const standalone = side === "right" && !native ? root.querySelector(".col.right.pneuma-combat-column") : null;
+  (native ?? standalone ?? root).append(group);
   return group;
 }
 

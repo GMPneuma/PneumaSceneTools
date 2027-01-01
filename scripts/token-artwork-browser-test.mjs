@@ -9,7 +9,7 @@ try {
   await prepareWindowPage(page);
   await page.route("https://artwork.test/**", async route => {
     const path = new URL(route.request().url()).pathname.replace("/modules/pneuma-scenetools/", "/");
-    if(path === "/sample.svg") return route.fulfill({contentType:"image/svg+xml",body:'<svg xmlns="http://www.w3.org/2000/svg" width="200" height="300"><rect width="200" height="300" fill="gray"/></svg>'});
+    if(path === "/sample.svg" || path === "/icons/svg/mystery-man.svg") return route.fulfill({contentType:"image/svg+xml",body:'<svg xmlns="http://www.w3.org/2000/svg" width="200" height="300"><rect width="200" height="300" fill="gray"/></svg>'});
     await route.fulfill(path === "/" ? {contentType:"text/html",body:"<html><body></body></html>"} : {contentType:"text/javascript",body:await readFile(resolve("dist",path.slice(1)))});
   });
   await page.goto("https://artwork.test/");
@@ -18,18 +18,23 @@ try {
   await loadModuleStyles(page);
   await page.addStyleTag({content:'body{font:14px Arial;background:#222;color:#ddd;margin:20px}body>.pneuma-artwork-manager{width:980px;height:600px;background:#303030;padding:14px;box-sizing:border-box}input,select,button{box-sizing:border-box;height:30px;color:inherit;background:#414141;border:1px solid #777;border-radius:3px}button{cursor:pointer}.dialog{position:absolute;left:820px;top:20px;width:400px;background:#333;padding:10px}'});
   await page.evaluate(async template => {
+    window.CONST={DEFAULT_TOKEN:'/default.svg'};
     window.ImageHelper={hasImageExtension:path=>/\.(avif|bmp|gif|jpe?g|png|svg|webp)$/i.test(path)};
   window.VideoHelper={hasVideoExtension:path=>/\.(m4v|mp4|ogv|webm)$/i.test(path)};
   window.FormApplication = class {activateListeners() {} setPosition() {} async close() {window.formClosed=true;}};
     let rows=Array.from({length:48},(_,i)=>({kind:i%2?"mook":"vehicle",name:i?`Category ${String(i).padStart(2,"0")}`:"Cars",folder:`tokens/category-${i}`}));
-    window.game={user:{isGM:true},settings:{register() {},registerMenu(_id,_key,data) {(window.Menus??={})[_key]=data.type;},get() {return rows;},async set(_id,_key,value) {rows=value;window.saved=value;}}};
+    window.game={user:{isGM:true},settings:{register() {},registerMenu(_id,_key,data) {(window.Menus??={})[_key]=data.type;},get(_id,key) {return ({tokenCreatorEnabled:false,tokenCreatorPresets:[],tokenCreatorRing:'hex',tokenFrames:[],tokenCreatorColor:'#223344',tokenCreatorSize:'512'})[key] ?? rows;},async set(_id,_key,value) {rows=value;window.saved=value;}}};
     window.ui={notifications:{error(message) {window.error=message;}}};
     window.FilePicker=class {static implementation=class extends this {activeSource="forgevtt";};constructor(options) {this.options=options;}render() {this.options.callback("tokens/ncpd");}};
     window.browseStats={active:0,max:0,calls:0};
     window.FilePicker.browse=async()=>{browseStats.calls++;browseStats.active++;browseStats.max=Math.max(browseStats.max,browseStats.active);await new Promise(resolve=>setTimeout(resolve,40));browseStats.active--;return {files:["/sample.svg"]};};
     window.loadTexture=async()=>({width:200,height:300});window.foundry={utils:{randomID:()=>crypto.randomUUID()}};
     window.renderTemplate=async(path,data)=>Handlebars.compile(await(await fetch('/'+path)).text())(data);
-    window.Dialog=class {constructor(data){this.data=data;}render(){this.element=document.createElement('div');this.element.className='dialog';this.element.innerHTML=this.data.content;document.body.append(this.element);this.data.render([this.element]);}async close(){this.element.remove();}};
+    window.Dialog=class {constructor(data){this.data=data;}render(){this.element=document.createElement('div');this.element.className='dialog';this.element.innerHTML=this.data.content;for(const [key,config] of Object.entries(this.data.buttons??{})){
+        const button=document.createElement('button');button.dataset.action=key;button.textContent=config.label;
+        button.onclick=()=>config.callback([this.element]);this.element.append(button);
+      }
+      document.body.append(this.element);this.data.render([this.element]);}async close(){this.element.remove();}};
     Handlebars.registerHelper("eq",(a,b)=>a===b);
     const module=await import("/scripts/token-artwork.js");module.registerArtworkSettings();
     window.mookForm=new Menus.mookArtworkMenu();window.form=new Menus.vehicleArtworkMenu();document.body.innerHTML=Handlebars.compile(template)(form.getData());
@@ -130,6 +135,33 @@ try {
   assert.equal(await page.locator('.artwork-vehicle').isVisible(),false);assert.equal(await page.locator('[data-seat-controls]').isVisible(),false);
   await page.waitForSelector('.artwork-entry.selected img.artwork-entry-thumbnail[src="/sample.svg"]');
   assert.equal(await page.locator('.artwork-entry.selected img.artwork-entry-thumbnail[src="/sample.svg"]').count(),1);
+  const border=page.locator('[data-border-enabled]');
+  assert.equal(await border.isChecked(),false);
+  await border.check();
+  assert.equal(await page.locator('[data-border-config]').isEnabled(),true);
+  await border.uncheck();
+  assert.equal(await page.locator('[data-border-config]').isEnabled(),false);
+  await border.check();
+  const configure=page.locator('[data-border-config]');
+  const openBorder=async()=>{
+    await configure.click();
+    await page.waitForFunction(()=>document.querySelector('.pvt-creator canvas') || document.querySelector('[role=alert]').textContent,{},{timeout:5000});
+    assert.equal(await page.locator('[role=alert]').textContent(),'');
+    await page.locator('.pvt-creator canvas').waitFor({timeout:3000});
+  };
+  await openBorder();
+  await page.locator('.pvt-creator [name=ring]').selectOption('round');
+  await page.locator('.dialog [data-action=save-design]').click();
+  await openBorder();
+  assert.equal(await page.locator('.pvt-creator [name=ring]').inputValue(),'round');
+  await page.locator('.dialog [data-action=dismiss]').click();
+  const folder=page.locator('[data-field="folder"]');
+  const originalFolder=await folder.inputValue();
+  await folder.fill('');
+  await openBorder();
+  assert.match(await page.locator('.pvt-creator [data-detection]').textContent(),/placeholder/);
+  await page.locator('.dialog [data-action=dismiss]').click();
+  await folder.fill(originalFolder);
   await page.locator('[data-field="name"]').fill('Street Mooks');
   await category.selectOption('');
   await create.fill('Night City');
@@ -161,7 +193,8 @@ try {
   assert.equal(await page.evaluate(()=>saved.filter(row=>row.kind==='mook').length),25);
   assert.equal(await page.evaluate(()=>saved.some(row=>row.name==='Corporate Mooks' && row.kind==='mook' && row.source==='forgevtt')),true);
   assert.equal(await page.evaluate(()=>JSON.stringify(saved.filter(row=>row.kind==='vehicle'))===vehicleSaved),true,'Saving previously opened Mook dialog retains new vehicle edits');
-  assert.equal(await page.evaluate(()=>saved.some(row=>row.name==='Street Mooks')),true);
+  assert.equal(await page.evaluate(()=>saved.find(row=>row.name==='Street Mooks').border.shape),'round');
+  assert.equal(await page.evaluate(()=>saved.filter(row=>row.border).length),1);
   for (const menu of ['mookArtworkMenu','vehicleArtworkMenu']) {
     await page.evaluate(({menu,template})=>{
       const editor=new Menus[menu]();
@@ -194,6 +227,29 @@ try {
   await page.evaluate(()=>{FilePicker.browse=async()=>({files:[]});folderPicker.target='tokens/empty';folderPicker._onRender({},{});});
   await page.waitForFunction(()=>document.querySelector('.pneuma-folder-artwork [role="status"]').textContent==='No images in this folder.');
   assert.equal(await page.locator('.pneuma-folder-artwork img').count(),0);
+  // Explorer has a fixed-height column and no .filepicker-body wrapper.
+  for (const count of [0,56]) {
+    const layout = await page.evaluate(async count=>{
+      const root=folderPicker.element;
+      root.className='test-folder-picker ppt-explorer';
+      root.style.cssText='display:flex;flex-direction:column;height:560px;width:800px';
+      root.innerHTML='<section class="window-content" style="flex:1;min-height:0"><button type="button">Select folder</button></section>';
+      FilePicker.browse=async()=>({files:Array(count).fill('/sample.svg')});
+      await folderPicker._onRender({},{});
+      await new Promise(resolve=>requestAnimationFrame(resolve));
+      const preview=root.querySelector('.pneuma-folder-artwork');
+      const grid=preview.querySelector('.pneuma-folder-artwork-grid');
+      const navigation=root.querySelector('.window-content').offsetHeight;
+      const scrollable=grid.clientHeight>0 && grid.scrollHeight>grid.clientHeight;
+      const thumbnails=grid.childElementCount;
+      root.classList.remove('ppt-explorer');
+      return {navigation,scrollable,thumbnails,standardBasis:getComputedStyle(preview).flexBasis};
+    },count);
+    assert.ok(layout.navigation>350,'Folder controls retain most of the picker height');
+    assert.equal(layout.thumbnails,count);
+    assert.equal(layout.scrollable,count>0);
+    assert.equal(layout.standardBasis,'100%','Standard picker retains its original preview layout');
+  }
   await page.evaluate(()=>folderPicker.close());
   console.log('Separate artwork dialogs: scoped lists, no Kind controls, shared layout, previews, vehicle seats/scale, add/remove, and preservation of the other dialog edits passed.');
 } finally {await browser.close();}

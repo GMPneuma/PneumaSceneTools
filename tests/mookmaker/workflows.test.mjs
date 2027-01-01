@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import {environment, Collection,applyChanges} from "../netarch/helpers.mjs";
 globalThis.FormApplication=class {};
 const {withMookOperation}=await import("../../dist/scripts/mookmaker/operations.js");
-const {applyMookChanges}=await import("../../dist/scripts/mookmaker/apply-mook.js");
+const {applyMookChanges,mookArtworkChanges}=await import("../../dist/scripts/mookmaker/apply-mook.js");
 const {purgeGear,confirmPurgeGear}=await import("../../dist/scripts/mookmaker/purge.js");
 const {promoteToken}=await import("../../dist/scripts/mookmaker/promotion.js");
 const {confirmPromotion}=await import("../../dist/scripts/mookmaker/promotion.js");
@@ -114,4 +114,29 @@ test("unsaved mooks cannot purge, including when confirmation is disabled",async
   assert.equal(await purgeGear(token),false);
   assert.equal(actor.items.size,1);
  }
+});
+
+test("Mook Artwork uses a set override or the template design on the selected image",async()=>{
+ const {designFor}=await import("../../dist/scripts/token-dynamic.js");
+ const previous=globalThis.VideoHelper;
+ globalThis.VideoHelper={hasVideoExtension:path=>path.endsWith('.webm')};
+ try {
+   const id="pneuma-scenetools";
+   const template={texture:{src:"base.webp"},flags:{[id]:{artEnabled:true,creator:{
+     source:"portrait.png",output:"base.webp",baked:true,resolution:512,color:"#123456",shape:"hex"}}}};
+   const doc={...structuredClone(template),baseActor:{prototypeToken:template},ring:{enabled:false}};
+   const apply=(path,border)=>applyChanges(doc,mookArtworkChanges(doc,path,border));
+   apply("mook.png",{shape:"round",color:"#654321",resolution:512});
+   assert.equal(designFor(doc).shape,"round");
+   apply("mook.png");
+   assert.equal(designFor(doc).shape,"hex");
+   assert.equal(designFor(doc).source,"mook.png");
+   assert.equal(designFor(doc).baked,false);
+   assert.equal(designFor(template).source,"portrait.png");
+   apply("movie.webm");
+   assert.equal(designFor(doc),undefined);
+   template.flags[id].artEnabled=false;
+   apply("mook.png");
+   assert.equal(designFor(doc),undefined);
+ } finally {globalThis.VideoHelper=previous;}
 });

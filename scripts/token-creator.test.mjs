@@ -82,7 +82,7 @@ try {
           footer.append(button);
         }
         // An early submit must not access uninitialized editor state.
-        if (this.element.querySelector('.pvt-creator-host')) this.config.buttons[0].callback().catch(error=>errors.push(String(error)));
+        if (this.element.querySelector('.pvt-creator-host')) this.config.buttons.find(b=>b.action!=='dismiss').callback().catch(error=>errors.push(String(error)));
         this.dispatchEvent(new Event('render'));
       }
       close(){this.element.remove();this.rendered=false;this.dispatchEvent(new Event("close"));}
@@ -850,5 +850,21 @@ try {
     return result;
   });
   assert.deepEqual(controls,[[true,true,'my.webp',true],[true,true,'my.webp',true],[false,true,'my.webp',true],[false,true,'my.webp',false],false]);
+  const border = await page.evaluate(async()=>{
+    settings.tokenCreatorEnabled=true;
+    const {editMookBorder}=await import('/token-creator.js');
+    let saved;
+    await editMookBorder({name:'Street',sample:Promise.resolve('Actors/blue.svg'),apply:value=>saved=value,
+      border:{shape:'round',frame:'',color:'#123456',resolution:512,transparent:true,background:'#222222',
+        x:0,y:0,angle:0,zoom:100,replace:false,padding:3,radius:.87}});
+    const dialog=[...document.querySelectorAll('.pvt-creator-dialog')].at(-1);
+    if (!dialog || dialog.querySelector('[data-method],[data-browser-download]')) throw Error('Invalid border editor');
+    dialog.querySelector('[name=ring]').value='hex';
+    dialog.querySelector('[data-action=save-design]').click();
+    return saved;
+  });
+  assert.equal(border.shape,'hex');
+  assert.equal(border.color,'#123456');
+  assert.ok(!('source' in border) && !('output' in border));
   console.log('Token Creator passed',pixels);
 } finally {await browser.close();}

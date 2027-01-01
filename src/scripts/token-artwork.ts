@@ -1,3 +1,4 @@
+import {editMookBorder, type Border} from './token-creator.js';
 import {choiceDialog, SceneWindow} from "./scene-window.js";
 import {MODULE_ID} from "./settings.js";
 import {defaultNameRecipe,editNameRecipe,validateNameRecipe,type NameRecipe} from './mookmaker/names.js';
@@ -7,7 +8,7 @@ import {artworkTree, categoryName} from "./artwork-tree.js";
 import type {NativeSettingScope} from "./user-scope.js";
 
 export type SpawnKind = "mook" | "vehicle";
-export interface ArtworkCategory extends ArtworkLocation {name: string; category?: string; kind: SpawnKind; width?: number; height?: number; scale?: number; seatLayout?: SeatLayout; nameRecipe?:NameRecipe}
+export interface ArtworkCategory extends ArtworkLocation {name: string; category?: string; kind: SpawnKind; width?: number; height?: number; scale?: number; seatLayout?: SeatLayout; nameRecipe?:NameRecipe; border?:Border}
 
 export function normalizeCategories(rows: ArtworkCategory[]): ArtworkCategory[] {
   const names = new Set<string>();
@@ -29,6 +30,7 @@ export function normalizeCategories(rows: ArtworkCategory[]): ArtworkCategory[] 
       categories.set(id, result.category);
     }
     if(row.kind==='mook'&&row.nameRecipe)result.nameRecipe=validateNameRecipe(row.nameRecipe);
+    if (row.kind === 'mook' && row.border) result.border = structuredClone(row.border);
     if (row.kind === "vehicle") {
       for (const key of ["width", "height", "scale"] as const) {
         if (row[key] === undefined) continue;
@@ -73,6 +75,8 @@ class ArtworkCategoriesForm extends SceneWindow {
   override getData() {return {};}
   protected override bindContent(html: JQuery): void {
     const root = html[0]!, list = root.querySelector<HTMLElement>(".artwork-list")!;
+    const borderEnabled = root.querySelector<HTMLInputElement>('[data-border-enabled]')!;
+    const borderConfig = root.querySelector<HTMLButtonElement>('[data-border-config]')!;
     const editor = root.querySelector<HTMLFieldSetElement>(".artwork-editor")!;
     const search = root.querySelector<HTMLInputElement>('[data-search]')!;
     const category = root.querySelector<HTMLSelectElement>('[data-category-select]')!;
@@ -231,6 +235,9 @@ class ArtworkCategoriesForm extends SceneWindow {
         for (const key of ["name", "folder"] as const) field(key).value = row[key];
         for (const key of ["width", "height", "scale"] as const) field(key).value = String(row[key] ?? (key === "width" ? 2 : key === "height" ? 3 : 1));
         root.querySelector<HTMLElement>(".artwork-vehicle")!.hidden = row.kind !== "vehicle";
+        root.querySelector<HTMLElement>('[data-border-override]')!.hidden = row.kind !== 'mook';
+        borderEnabled.checked = !!row.border;
+        borderConfig.disabled = !row.border;
         root.querySelector<HTMLElement>('[data-name-override]')!.hidden=row.kind!=='mook';
         root.querySelector<HTMLInputElement>('[data-name-enabled]')!.checked=!!row.nameRecipe;
         root.querySelector<HTMLButtonElement>('[data-name-config]')!.disabled=!row.nameRecipe;
@@ -267,6 +274,42 @@ class ArtworkCategoriesForm extends SceneWindow {
       const row=this.rows[this.selected];if(!row?.nameRecipe)return;
       try {const recipe=await editNameRecipe(row.nameRecipe,`${row.name} — Name RollTables`);if(recipe&&this.rows.includes(row)&&row.nameRecipe)row.nameRecipe=recipe;}
       catch(error){root.querySelector('[role=alert]')!.textContent=String(error);}
+    });
+    borderEnabled.addEventListener('change', () => {
+      const row = this.rows[this.selected];
+      if (row?.kind !== 'mook') return;
+      if (borderEnabled.checked) {
+        const preferred = game.settings!.get(MODULE_ID,'tokenCreatorRing');
+        const frame = game.settings!.get(MODULE_ID,'tokenFrames')?.find(entry => 'frame:'+entry.path === preferred);
+        row.border = {
+          shape:frame ? 'custom' : preferred === 'hex' || preferred === 'square' || preferred === 'round' ? preferred : 'tech',
+          frame:frame?.path ?? '', color:game.settings!.get(MODULE_ID,'tokenCreatorColor') || '#e24935',
+          resolution:Number(game.settings!.get(MODULE_ID,'tokenCreatorSize')) || 512,
+          background:'#20242a', transparent:true, tint:'#ffffff', strength:0,
+          x:0, y:0, zoom:100, angle:0, replace:false, padding:3, radius:.87,
+        };
+      } else delete row.border;
+      borderConfig.disabled = !row.border;
+    });
+    borderConfig.addEventListener('click', async () => {
+      const row = this.rows[this.selected];
+      const border = row?.border;
+      if (!row || !border) return;
+      const alert = root.querySelector<HTMLElement>('[role=alert]')!;
+      alert.textContent = '';
+      borderConfig.disabled = true;
+      const files = row.folder.trim() ? folderFiles(row) : Promise.resolve([]);
+      const sample = files.then(paths => paths.find(path => !isArtworkVideo(path))).catch(() => undefined);
+      try {
+        await editMookBorder({name:row.name, sample, border, apply:next => {
+          if (this.rows.includes(row) && row.border === border) row.border = next;
+        }});
+      } catch (error) {
+        alert.textContent = 'Cannot open token border editor. ' + String(error);
+        ui.notifications?.error(alert.textContent);
+      } finally {
+        borderConfig.disabled = !this.rows[this.selected]?.border;
+      }
     });
     search.addEventListener("input", drawList);
     root.querySelector('[data-action="add"]')!.addEventListener("click", () => {

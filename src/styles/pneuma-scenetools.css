@@ -162,6 +162,12 @@
 #token-hud > .pneuma-vehicle-controls {position:absolute;display:flex;flex-direction:column;align-items:center;justify-content:center;right:100%;top:0;height:100%;width:70px;pointer-events:all;}
 
 .pneuma-folder-artwork {flex:0 0 100%;width:100%;border-top:1px solid var(--color-border-light-primary,currentColor);margin-top:8px;padding-top:4px;}
+/* Explorer stacks the preview below its navigation in a fixed-height window. */
+.ppt-explorer > .pneuma-folder-artwork {
+  display:flex;flex-direction:column;flex:0 1 auto;min-height:0;max-height:32%;overflow:auto;
+}
+.ppt-explorer > .pneuma-folder-artwork > p {margin:2px 0;}
+.ppt-explorer > .pneuma-folder-artwork > .pneuma-folder-artwork-grid {min-height:0;}
 .pneuma-folder-artwork>p {font-size:12px;}
 .pneuma-folder-artwork-grid {display:grid;grid-template-columns:repeat(auto-fill,minmax(90px,1fr));gap:8px;max-height:260px;overflow-y:auto;}
 .pneuma-folder-artwork-grid figure {margin:0;min-width:0;text-align:center;}
@@ -173,6 +179,36 @@
 .pneuma-scene-creator-window .window-content {display:flex;flex-direction:column;min-height:0;overflow:hidden;}
 .pneuma-scene-creator-window .pneuma-scene-folder-step {display:flex;flex-direction:column;flex:1;min-height:0;}
 .pneuma-scene-creator-window [data-native-folder] {flex:1;min-height:0;max-height:none;}
+/* Foundry v13 scopes its directory styles to the standalone #file-picker. */
+.pneuma-scene-folder-step [data-native-folder] {min-width:0;max-width:100%;}
+#pneuma-scene-folder-picker {
+  position:static;display:flex;flex-direction:column;gap:8px;width:100%;max-width:100%;min-width:0;
+  height:100%;min-height:0;box-sizing:border-box;
+}
+#pneuma-scene-folder-picker :is(.subheader,.subfooter,.form-group,.form-fields,.tag) {min-width:0;max-width:100%;}
+#pneuma-scene-folder-picker :is(.subheader,.subfooter,.tabs) {flex:0 0 auto;}
+#pneuma-scene-folder-picker .form-group > :is(label,.set-favorite) {flex:0 0 9em;}
+#pneuma-scene-folder-picker .form-fields {flex:1 1 0;flex-wrap:wrap;}
+#pneuma-scene-folder-picker :is(.tag,.split-button,.current-dir button) {flex:0 0 auto;}
+#pneuma-scene-folder-picker .tag {display:flex;align-items:center;gap:4px;padding:2px 6px;border:1px solid var(--color-border-light-primary,currentColor);border-radius:4px;}
+#pneuma-scene-folder-picker .tag a {min-width:0;overflow-wrap:anywhere;}
+#pneuma-scene-folder-picker .upload-file:has(input:disabled) {display:none;}
+#pneuma-scene-folder-picker [data-files] {flex:1 1 auto;min-height:8rem;overflow:auto;margin-inline:0;padding-inline:0;}
+#pneuma-scene-folder-picker ul.directory {list-style:none;margin:0;padding:0;}
+#pneuma-scene-folder-picker ul.directory > li {
+  display:flex;align-items:center;gap:8px;padding:5px 8px;min-width:0;overflow-wrap:anywhere;
+  border-bottom:1px solid var(--color-border-light-primary,#8885);cursor:pointer;
+}
+#pneuma-scene-folder-picker ul.directory > li:hover {background:color-mix(in srgb,currentColor 10%,transparent);}
+#pneuma-scene-folder-picker ul.directory > li.picked {background:var(--color-bg-option-selected,#4984bf55);outline:1px solid var(--color-border-highlight,#5398dc);outline-offset:-1px;}
+#pneuma-scene-folder-picker :is(.private.dir, .directory .private) {color:var(--color-level-warning,#d68a34);}
+#pneuma-scene-folder-picker.private .directory {border-inline-start:3px solid var(--color-level-warning,#d68a34);}
+#pneuma-scene-folder-picker .details img {width:24px;height:24px;object-fit:contain;}
+#pneuma-scene-folder-picker .thumbs img {width:48px;height:48px;object-fit:contain;}
+#pneuma-scene-folder-picker ul.tiles {display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:4px;}
+#pneuma-scene-folder-picker ul.tiles img {width:100%;aspect-ratio:1;object-fit:contain;}
+#pneuma-scene-folder-picker ul.images li {flex-direction:column;}
+#pneuma-scene-folder-picker ul.images img {max-width:100%;max-height:40vh;object-fit:contain;}
 .pneuma-scene-creator-window .pneuma-folder-actions {flex:0 0 auto;}
 .pneuma-scene-creator-window .pneuma-scenetools {flex:1;min-height:0;max-height:none;}
 
@@ -472,7 +508,9 @@
 .application:where(.pneuma-scene-window, :has(.pneuma-scene-panel-body)) :is(.sheet-footer, .pneuma-scene-save-footer, .ap-type-footer, .pneuma-mook-maker-form-actions, .hazard-popup > footer) { position: sticky; bottom: 0; z-index: 1; flex-shrink: 0; padding: 6px; background: var(--background, var(--color-cool-5, #20232a)); }
 
 #token-hud > .col.right > .pneuma-vehicle-controls {position:absolute;display:flex;flex-direction:column;align-items:center;justify-content:center;left:100%;right:auto;top:0;height:100%;width:100%;pointer-events:all;}
-#token-hud > .col.right:has(> .pnt-interface-column, > .pneuma-combat-column :is(.pnt-interface-control, [data-self-interface-toggle])) > .pneuma-vehicle-controls[data-hud-side="right"] {
+#token-hud .col.right:is(.pneuma-combat-column, :has(> .pnt-interface-column, > .pneuma-combat-column)) > .pneuma-vehicle-controls[data-hud-side="right"] {
+  display: flex;
+  justify-content: center;
   position: static;
   width: 100%;
   height: auto;

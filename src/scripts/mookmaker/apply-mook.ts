@@ -1,3 +1,6 @@
+import type {Border} from "../token-creator.js";
+import {designFor, type Design} from "../token-dynamic.js";
+import {isArtworkVideo} from "../artwork-media.js";
 import {withMookOperation} from "./operations.js";
 import {assertStoredChanges} from "../persistence.js";
 import { MODULE_ID } from "./constants.js";
@@ -24,6 +27,24 @@ export interface ApplyMookChanges {
   skillUpdates: object[];
   bulletDodging?: BulletDodging;
   artwork?: string;
+  border?: Border;
+}
+
+export function mookArtworkChanges(doc:TokenDocument.Implementation, artwork:string, border?:Border) {
+  const patch: Record<string, unknown> = {"texture.src":artwork};
+  const flags = `flags.${MODULE_ID}`;
+  const style = border ?? designFor(doc.baseActor?.prototypeToken);
+  if (style && !isArtworkVideo(artwork)) {
+    const design:Design = {...style, source:artwork, output:artwork, baked:false, destination:"dynamic"};
+    patch["ring.enabled"] = false;
+    patch[flags+".artEnabled"] = true;
+    // Verify individual fields even if Foundry merges into an existing design.
+    for (const [key,value] of Object.entries(design)) patch[flags+".creator."+key] = value;
+  } else if (designFor(doc,true)) {
+    patch[flags+".artEnabled"] = false;
+    patch[flags+".creator"] = null;
+  }
+  return patch;
 }
 
 function getEmbeddedRollbackUpdates(actor: Actor, updates: object[]): object[] {
@@ -174,12 +195,20 @@ async function applyMookChangesUnlocked(changes: ApplyMookChanges): Promise<bool
     await updateDelta(deltaChanges);
 
     const savedPath = `flags.${MODULE_ID}.mookMakerSaved`;
+    const artwork = changes.artwork ? mookArtworkChanges(token.document,changes.artwork,changes.border) : {};
+    const previousArtwork:Record<string,unknown> = {};
+    if (changes.artwork) {
+      for (const path of Object.keys(artwork)) {
+        const field = path.replace(/\.creator\..+$/, ".creator");
+        previousArtwork[field] = structuredClone(foundry.utils.getProperty(token.document,field) ?? null);
+      }
+    }
     const oldTokenData = {
       [savedPath]: foundry.utils.getProperty(token.document, savedPath) === true,
       name: token.document.name,
       displayName: token.document.displayName,
       disposition: token.document.disposition,
-      ...(changes.artwork ? {"texture.src": token.document.texture.src} : {}),
+      ...previousArtwork,
     };
     const updatableToken = token.document as unknown as {
       update(data: object): Promise<unknown>;
@@ -189,7 +218,7 @@ async function applyMookChangesUnlocked(changes: ApplyMookChanges): Promise<bool
       ...(nameChanged ? { name: newName } : {}),
       displayName,
       disposition: tokenDisposition,
-      ...(changes.artwork ? {"texture.src": changes.artwork} : {}),
+      ...artwork,
     };
     rollbackActions.push(async () => {await updatableToken.update(structuredClone(oldTokenData));assertStoredChanges(token.document, oldTokenData);});
     await updatableToken.update(structuredClone(tokenChanges));
