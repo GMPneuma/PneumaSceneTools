@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.1.4 - 2027-01-01
+
+- Minor font adjustment only. Modular Scene, Hazards and Mook Promotion headings now use the surrounding interface font.
+
 ## 2.1.3 - 2027-01-01
 
 - Mook Maker now inherits the template's enabled Token Creator border for still images. Each Art Set can override it with its own design. Video tokens remain unframed.

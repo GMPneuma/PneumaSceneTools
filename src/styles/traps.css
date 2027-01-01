@@ -477,7 +477,7 @@
 .hazard-summary-layout .hazard-second > section[aria-label="Targets / Area"] select { display: block; margin: 0; }
 
 .hazard-library-heading { display: flex; align-items: baseline; gap: 8px; margin-bottom: 6px; }
-.hazard-sections .hazard-library-heading h2 { margin: 0; }
+.hazard-sections .hazard-library-heading h2 { font-family: inherit; margin: 0; }
 .hazard-native-panel .hazard-library-heading .notes { color: var(--color-text-light-5,#bbb); font-size: 11px; margin: 0; }
 .hazard-native-panel .hazard-editor { background: var(--color-bg-option,#e8e7e1); color: var(--color-text-dark-primary,#191813); padding: 8px; border-radius: 4px; box-sizing: border-box; }
 .hazard-native-panel .hazard-row-actions { flex-wrap: nowrap; gap: 3px; }

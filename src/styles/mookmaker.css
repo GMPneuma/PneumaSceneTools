@@ -527,7 +527,7 @@ html:is([data-pvt-base$="-dark"],[data-pvt-base="pneuma-hub"]) .pneuma-mook-comp
 .pneuma-promotion-content p,.pneuma-promotion-content h2,.pneuma-promotion-content h3 {margin:0;}
 .pneuma-promotion-heading {display:flex;align-items:center;gap:12px;}
 .pneuma-promotion-heading>i {font-size:30px;flex:0 0 auto;}
-.pneuma-promotion-heading h2 {font-size:20px;border:0;overflow-wrap:anywhere;}
+.pneuma-promotion-heading h2 {font-family:inherit;font-size:20px;border:0;overflow-wrap:anywhere;}
 .pneuma-promotion-heading p {margin-top:4px;line-height:1.45;}
 .pneuma-promotion-destination {display:flex;flex-direction:column;gap:5px;padding:10px 12px;border:1px solid var(--color-border-light-primary);border-radius:4px;}
 .pneuma-promotion-destination>span {font-size:12px;}
